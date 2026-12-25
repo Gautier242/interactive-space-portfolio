@@ -9,6 +9,8 @@
 html:not(.mobile-device) {
   --panel-w: clamp(340px, 34vw, 480px);
   --gap: 28px;
+  --head: 92px;                         /* height kept for the title bar */
+  --row: 0px;                           /* second row of map buttons, narrow windows */
   --cover: calc(var(--panel-w) + var(--gap));
   --glass: rgba(10, 18, 36, .6);
   --line: rgba(255, 255, 255, .16);
@@ -23,7 +25,8 @@ html:not(.mobile-device) .left { position: absolute; inset: 0; width: 100%; heig
 html:not(.mobile-device) .header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 30;
   padding: 20px 32px 34px; border: 0; backdrop-filter: none;
-  background: linear-gradient(rgba(2, 5, 12, .72), rgba(2, 5, 12, 0));
+  /* dark enough to read over the sunlit Earth */
+  background: linear-gradient(rgba(2, 5, 12, .86), rgba(2, 5, 12, .8) 70%, rgba(2, 5, 12, 0));
   pointer-events: none;                 /* the map stays usable between the words */
 }
 html:not(.mobile-device) .header::before { display: none; }
@@ -33,21 +36,20 @@ html:not(.mobile-device) .header .links a:not(.portfolio-cta) { color: #fff; opa
 html:not(.mobile-device) .header .links a:hover { opacity: 1; }
 html:not(.mobile-device) .header .links a { white-space: nowrap; }
 html:not(.mobile-device) .header > div:not(.links) { min-width: 0; }
-html:not(.mobile-device) .header .sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html:not(.mobile-device) .header .sub { color: #dbe6f7; line-height: 1.35; text-wrap: balance; }
 html:not(.mobile-device) .header .links { flex: none; }
 html:not(.mobile-device) .header .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (max-width: 960px) {
-  html:not(.mobile-device) .header { padding-inline: 20px; }
-  html:not(.mobile-device) .header .sub { display: none; }
-  html:not(.mobile-device) .header .name { font-size: 16px; }
-  html:not(.mobile-device) .header .links { gap: 10px; }
-  html:not(.mobile-device) .header .links a:not(.portfolio-cta) { font-size: 13px; }
-  html:not(.mobile-device) .header .portfolio-cta { padding-inline: 12px; font-size: 13px; }
+@media (max-width: 1060px) {
+  html:not(.mobile-device) { --head: 132px; --row: 48px; }
+  html:not(.mobile-device) .header { padding: 14px 32px 30px; flex-wrap: wrap; row-gap: 8px; }
+  html:not(.mobile-device) .header > div:not(.links) { flex: 1; }
+  html:not(.mobile-device) .header .links { flex: 0 0 100%; margin: 0; }
+  html:not(.mobile-device) .map-layout { translate: -298px var(--row); }
 }
 
 /* ---- the reading panel -------------------------------------------------- */
 html:not(.mobile-device) .right {
-  position: absolute; z-index: 12; top: 92px; right: var(--gap); bottom: var(--gap);
+  position: absolute; z-index: 12; top: var(--head); right: var(--gap); bottom: var(--gap);
   width: var(--panel-w); overflow: hidden;
   border: 1px solid var(--line); border-radius: 24px;
   background: rgba(10, 18, 38, .78);
@@ -101,9 +103,9 @@ html:not(.mobile-device) :is(.t3-replay, .map-btn, .obj-toggle) {
   height: 38px; padding: 0 15px 0 12px; font-size: 13px; color: #fff;
   background: var(--glass); border-color: var(--line); box-shadow: none;
 }
-html:not(.mobile-device) .t3-replay { top: 96px; left: 32px; }
-html:not(.mobile-device) .obj-toggle { top: 96px; left: 190px; right: auto; }
-html:not(.mobile-device) .map-layout { top: 96px; left: 330px; right: auto; }
+html:not(.mobile-device) .t3-replay { top: calc(var(--head) + 4px); left: 32px; }
+html:not(.mobile-device) .obj-toggle { top: calc(var(--head) + 4px); left: 190px; right: auto; }
+html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; }
 html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
   left: calc((100% - var(--cover)) / 2); bottom: 28px;
@@ -122,15 +124,15 @@ html:not(.mobile-device) .controls.attn { background: rgba(10, 18, 36, .82); ani
 @keyframes bar-halo { 50% { border-color: rgba(159, 192, 240, .8); box-shadow: 0 0 0 4px rgba(110, 163, 255, .16), 0 0 34px rgba(110, 163, 255, .45); } }
 html:not(.mobile-device) .controls button.active { background: rgba(255, 255, 255, .2); }
 html:not(.mobile-device) .speed-dropdown { background: rgba(10, 18, 36, .94); }
-html:not(.mobile-device) #legendText { top: 146px; left: 32px; transform: none; max-width: min(460px, calc(100% - var(--cover) - 64px)); }
-html:not(.mobile-device) :is(.rov-hint, .rov-hint.on) { left: 32px; top: 146px; }
+html:not(.mobile-device) #legendText { top: calc(var(--head) + var(--row) + 54px); left: 32px; transform: none; max-width: min(460px, calc(100% - var(--cover) - 64px)); }
+html:not(.mobile-device) :is(.rov-hint, .rov-hint.on) { left: 32px; top: calc(var(--head) + var(--row) + 54px); }
 html:not(.mobile-device) .t3-pill { left: calc((100% - var(--cover)) / 2); bottom: 100px; }
-html:not(.mobile-device) #missionHud { top: 146px; right: calc(var(--cover) + 16px); }
+html:not(.mobile-device) #missionHud { top: calc(var(--head) + var(--row) + 54px); right: calc(var(--cover) + 16px); }
 html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) + 16px); padding: 12px 18px; border-radius: 999px; }
 html:not(.mobile-device) #missionIntro { padding-right: var(--cover); }
 /* full screen shows the map alone, without the title bar */
 html:not(.mobile-device) .left:fullscreen :is(.t3-replay, .obj-toggle, .map-layout) { top: 20px; }
-html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHud) { top: 70px; }
+html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHud) { top: calc(var(--row) + 70px); }
 
 @media (prefers-reduced-motion: reduce) {
   html:not(.mobile-device) .right { transition: none; }

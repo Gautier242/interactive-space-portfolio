@@ -157,6 +157,11 @@ async function nothingUnderThePanel(browser, width, height) {
   const floats = await p.evaluate(() => document.getElementById('leftPanel').clientWidth === innerWidth);
   assert.ok(floats, 'the map fills the window behind the panel');
   await clear('list', map);
+  const cut = await p.evaluate(() => ['.header .name', '.header .sub'].filter(q => {
+    const e = document.querySelector(q);
+    return !e.offsetHeight || e.scrollWidth > e.clientWidth || e.getBoundingClientRect().bottom > document.querySelector('.t3-replay').getBoundingClientRect().top;
+  }));
+  assert.deepStrictEqual(cut, [], 'name and role shown in full at ' + width + ' px');
 
   await p.click('#btnReset');
   await p.waitForTimeout(4000);
@@ -230,6 +235,7 @@ async function nothingInFrontOfTheCraft(browser) {
     'phone landing clear of the buttons': () => phoneLanding(browser),
     'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
+    'controls clear of the panel, half a screen': () => nothingUnderThePanel(browser, 800, 700),
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
     'shared project links': () => deepLinks(browser, IDS),
   };
