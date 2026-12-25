@@ -104,7 +104,7 @@ html:not(.mobile-device) :is(.t3-replay, .map-btn, .obj-toggle) {
 html:not(.mobile-device) .t3-replay { top: 96px; left: 32px; }
 html:not(.mobile-device) .obj-toggle { top: 96px; left: 190px; right: auto; }
 html:not(.mobile-device) .map-layout { top: 96px; left: 330px; right: auto; }
-html:not(.mobile-device) .obj-corner { display: none; }
+html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
   left: calc((100% - var(--cover)) / 2); bottom: 28px;
   width: max-content; max-width: calc(100% - var(--cover) - 24px); flex-wrap: wrap; justify-content: center;

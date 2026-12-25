@@ -71,6 +71,8 @@ async function visit(browser, opts, mobile) {
   const ids = await p.$$eval('.pub-card', c => c.map(x => x.dataset.id));
   assert.deepStrictEqual([...ids].sort(), [...IDS].sort(), 'all nine projects are listed');
 
+  if (!mobile) assert.ok(await p.locator('#objScale').isVisible(), 'the map says it is not to scale');
+
   // the list narrows to one institution and comes back
   const listed = () => p.$$eval('.pub-card', c => c.filter(x => x.offsetHeight).map(x => x.dataset.id).sort().join());
   await p.click('.pub-filter button:text-is("NASA JPL")', { timeout: 3000 });
