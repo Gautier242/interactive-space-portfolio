@@ -442,7 +442,7 @@ a:hover {
   color: #dbe7ff;
   line-height: 1.4;
   margin-bottom: 8px;
-  text-align: justify;
+  text-align: left;
 }
 .pub-meta {
   font-size: 1px;
@@ -599,7 +599,7 @@ a:hover {
   font-size: 15px;
   color: #dbe7ff;
   line-height: 1.6;
-  text-align: justify;
+  text-align: left;
 }
 .detail-extended {
   clear: both;
@@ -1118,7 +1118,7 @@ a:hover {
   margin-bottom: 12px;
   font-size: 20px;
   line-height: 1.2;
-  text-align: justify;
+  text-align: left;
 }
 
 .mobile-device .detail-inst {
@@ -1137,7 +1137,7 @@ a:hover {
   line-height: 1.6;
   font-size: 15px;
   margin-top: 12px;
-  text-align: justify;
+  text-align: left;
   text-justify: inter-word;
   /* Always start below the picture from far left to far right */
 }

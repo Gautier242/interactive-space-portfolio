@@ -571,7 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 const ROVER_HELP_HTML = `
-  <div style="text-align:justify; line-height:1.6;">
+  <div style="line-height:1.6;">
     <div style="font-size:13px; font-weight:700; color:#cfe2ff; margin-bottom:12px; text-align:center;">Driving VIPER</div>
     <div style="margin-bottom:1px;">• Arrow keys: ↑ forward · ↓ backward · ← → steer. Hold Spacebar for a speed boost.</div>
     <div style="margin-bottom:1px;">• Collect the 15 rock samples scattered across the regolith. The HUD tracks your progress.</div>
