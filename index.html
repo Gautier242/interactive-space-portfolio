@@ -12,6 +12,8 @@
   if (isMobile) {
     document.documentElement.classList.add('mobile-device');
   }
+  // the reader's choice of page, before the first paint
+  try { document.documentElement.dataset.read = localStorage.readMode === 'night' ? 'night' : 'day'; } catch (e) {}
 })();
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -127,6 +129,7 @@
             <span class="text-size-label">SET TEXT SIZE:</span>
             <button onclick="changeGlobalTextSize(-0.1)" title="Decrease text size">−</button>
             <button onclick="changeGlobalTextSize(0.1)" title="Increase text size">+</button>
+            <button type="button" class="read-mode" onclick="toggleReadMode()" title="Switch between a white page and a dark page" aria-label="Switch between a white page and a dark page"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 2a10 10 0 0 1 0 20z"/></svg></button>
         </div>
         </div>
       <div class="detail-content">

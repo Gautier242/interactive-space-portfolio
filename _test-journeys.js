@@ -301,6 +301,59 @@ async function dragAndZoomPace(browser) {
 
 // The projects are what the page is for: they get half the window or more, the
 // visitor sets the exact share, and the object stays whole in what is left.
+// Every visible text of the list and of a project, by day and by night. The
+// glass lets the map through, so each text is tried over black and over white.
+function weakText(root) {
+  const rgba = c => { const n = c.match(/[\d.]+/g).map(Number); return n.length > 3 ? n : [...n, 1]; };
+  const over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3]));
+  const lum = c => c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const weak = [];
+  for (const el of document.querySelector(root).querySelectorAll('*')) {
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    if (root === '.right' && el.closest('.detail-view')) continue;
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      layers.unshift(rgba(getComputedStyle(e).backgroundColor));
+      if (e.classList.contains('right')) break;
+    }
+    const worst = Math.min(...[[0, 0, 0], [255, 255, 255]].map(behind => {
+      const bg = layers.reduce((b, l) => over(l, b), behind);
+      const [a, b] = [lum(over(rgba(getComputedStyle(el).color), bg)), lum(bg)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    }));
+    if (worst < 4.5) weak.push(`${el.className || el.tagName} "${el.textContent.trim().slice(0, 20)}" ${worst.toFixed(1)}`);
+  }
+  return [...new Set(weak)];
+}
+async function dayAndNight(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForTimeout(700);
+  assert.deepStrictEqual(await p.evaluate(weakText, '.right'), [], 'list readable');
+  const sheet = () => p.evaluate(() => getComputedStyle(document.getElementById('detailView')).backgroundColor);
+  const openIsu = async () => { await p.click('.pub-card[data-id="isu"]'); await detailOpen(p); await p.waitForTimeout(700); };
+  await openIsu();
+  assert.match(await sheet(), /^rgb\(255, 255, 255\)$/, 'a project opens black on white');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable by day');
+  await p.click('.read-mode');
+  await p.waitForTimeout(400);
+  assert.doesNotMatch(await sheet(), /255, 255, 255/, 'the button turns the page dark');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable by night');
+  await p.goto(URL_, { waitUntil: 'load' });
+  await p.click('.wel-go');
+  await openIsu();
+  assert.doesNotMatch(await sheet(), /255, 255, 255/, 'the choice is remembered');
+  // a solid block of 200 words is not read
+  const cut = await p.evaluate(() => PUBS.flatMap(d => { showDetail(d);
+    return [...document.querySelectorAll('#detailDesc p')].map(e => [d.id, e.textContent.trim().split(/\s+/).length]); }));
+  assert.ok(cut.length > 20, 'texts cut in paragraphs');
+  assert.deepStrictEqual(cut.filter(x => x[1] > 110), [], 'paragraphs of 110 words at most');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 async function projectsFirst(browser) {
   const panel = p => p.evaluate(() => document.querySelector('.right').getBoundingClientRect().width / innerWidth);
   const settle = p => p.waitForTimeout(700);
@@ -381,6 +434,8 @@ async function projectsFirst(browser) {
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'drag and zoom pace': () => dragAndZoomPace(browser),
     'projects first': () => projectsFirst(browser),
+    'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
+    'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;

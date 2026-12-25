@@ -52,18 +52,14 @@ html:not(.mobile-device) .pub-desc {
 
 /* ---- 2. the detail view: summary first, facts beside the text ---------- */
 .detail-content { padding: 22px 26px 30px; }
-.detail-title { color: #fff; margin-bottom: 8px; }
+.detail-title { color: var(--r-strong); margin-bottom: 8px; }
 .detail-lead {
   font-size: calc(16.5px * var(--list-font-scale));
-  line-height: 1.6; color: #eef3fc;
+  line-height: 1.6; color: var(--r-strong);
   max-width: 72ch; margin: 0 0 22px;
 }
-.detail-grid {
-  display: grid;
-  grid-template-columns: minmax(200px, 32%) minmax(0, 1fr);
-  gap: 30px; align-items: start;
-}
-.detail-facts { position: sticky; top: 12px; }
+/* the facts in a row above the text, which keeps the full width to itself */
+.detail-facts { margin-bottom: 24px; padding: 16px 0; border: solid var(--r-line); border-width: 1px 0; }
 /* main.css floats this figure left of the text; here it opens the project, as
    wide as the sheet: the figures and animations carry the argument */
 .detail-image {
@@ -71,32 +67,31 @@ html:not(.mobile-device) .pub-desc {
 }
 .detail-image.about-image { max-width: 140px; }
 .detail-image:not(.about-image) img { width: 100%; height: auto; max-height: 58vh; object-fit: contain; }
-.facts { margin: 0 0 14px; font-size: calc(13px * var(--list-font-scale)); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0 0 14px; font-size: calc(13px * var(--list-font-scale)); }
 .facts dt {
   font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;
-  color: #8fa6c8; font-weight: 700; margin-top: 12px;
+  color: var(--r-soft); font-weight: 700;
 }
 .facts dt:first-child { margin-top: 0; }
-.facts dd { margin: 3px 0 0; color: #e6eefb; line-height: 1.45; }
+.facts dd { margin: 0; color: var(--r-strong); line-height: 1.45; }
 .detail-links { border-top: 0; padding-top: 0; }
 .detail-links.pub-chips a {
   display: inline-block; padding: 4px 11px; background: none;
-  border: 1px solid rgba(158, 201, 255, .4); border-radius: 999px;
-  color: #cfe2ff; font-size: calc(12.5px * var(--list-font-scale)) !important;
+  border: 1px solid var(--r-accent); border-radius: 999px;
+  color: var(--r-accent); font-size: calc(12.5px * var(--list-font-scale)) !important;
 }
-.detail-links.pub-chips a:hover { transform: none; background: rgba(158, 201, 255, .14); }
+.detail-links.pub-chips a:hover { transform: none; background: var(--r-hover); }
 .detail-main .detail-desc {
   /* justified, as asked; hyphenation (the page is lang="en") keeps the
      word spacing even instead of opening gaps on short lines */
   text-align: justify; hyphens: auto; -webkit-hyphens: auto;
-  line-height: 1.75; color: #c9d6ec; max-width: 70ch;
+  line-height: 1.7; color: var(--r-text); max-width: 70ch;
 }
-.detail-main .detail-desc strong { color: #fff; font-weight: 600; }
-.detail-main .detail-subsection h4 { color: #fff; }
+.detail-main .detail-desc strong { color: var(--r-strong); font-weight: 600; }
+.detail-main .detail-subsection h4 { color: var(--r-strong); }
+.detail-main .detail-desc p { margin: 0 0 1.1em; }
 
 .mobile-device .detail-content { padding: 14px 12px 22px; }
-.mobile-device .detail-grid { grid-template-columns: 1fr; gap: 14px; }
-.mobile-device .detail-facts { position: static; }
 
 /* ---- 3. the welcome card and the help button's pulse ------------------- */
 .wel-backdrop {
@@ -235,3 +230,25 @@ html:not(.mobile-device) .pub-desc {
 .fs-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fs-txt b { font-size: 13px; line-height: 1.3; color: #fff; }
 .fs-txt em { font-style: normal; font-weight: 600; color: #ffd27f; }
+
+/* ---- a project reads black on white; the moon button turns the page dark -- */
+.detail-view {
+  --r-page: #fff; --r-strong: #0b1220; --r-text: #26303f; --r-soft: #566378;
+  --r-accent: #0b57c4; --r-line: rgba(11, 18, 32, .16); --r-hover: rgba(11, 87, 196, .1);
+  --ink: var(--r-strong); --muted: var(--r-soft); --accent: var(--r-accent);
+  color-scheme: light;
+}
+html[data-read="night"] .detail-view {
+  --r-page: #0a1226; --r-strong: #fff; --r-text: #d5dfef; --r-soft: #a3b6d3;
+  --r-accent: #9ec9ff; --r-line: rgba(255, 255, 255, .18); --r-hover: rgba(158, 201, 255, .16);
+  color-scheme: dark;
+}
+html .detail-view, html .detail-view .detail-header { background: var(--r-page) !important; color: var(--r-strong); backdrop-filter: none; }
+html .detail-view .detail-header { border-bottom-color: var(--r-line); }
+html .detail-view .detail-header h2 { color: var(--r-strong); }
+html .detail-view.detail-view .detail-header button { color: var(--r-strong); border-color: var(--r-line); background: transparent; }
+html .detail-view.detail-view .detail-header button:hover { background: var(--r-hover); }
+html .detail-view.detail-view .detail-header .read-mode { display: grid; place-items: center; padding: 0; cursor: pointer; }
+html .detail-view :is(.detail-links a, .detail-desc a) { color: var(--r-accent); }
+html .detail-view .detail-links { border-top: 0; }
+html .detail-view .detail-image:not(.about-image) { background: none; border-color: var(--r-line); }
