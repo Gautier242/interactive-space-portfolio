@@ -51,6 +51,7 @@
   panel.appendChild(layer);
 
   const tag = layer.querySelector('#objTag');
+  const corner = layer.querySelector('.obj-corner');
   const elNm = layer.querySelector('#objNm');
   const elSub = layer.querySelector('#objSub');
   const elBadge = layer.querySelector('#objBadge');
@@ -317,6 +318,9 @@
     if (tx + tw > w - 8) tx = x - off - tw;
     tx = Math.max(6, Math.min(w - tw - 6, tx));
     ty = Math.max(6, Math.min(h - th - 64, ty));
+    // never over the date and "not to scale" note
+    if (tx < corner.offsetLeft + corner.offsetWidth && ty + th > corner.offsetTop - 6 && ty < corner.offsetTop + corner.offsetHeight)
+      ty = corner.offsetTop - th - 6;
     tag.classList.remove('off-screen');
     tag.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
   })();
