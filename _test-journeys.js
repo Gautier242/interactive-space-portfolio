@@ -361,6 +361,30 @@ async function keyboard(browser) {
   await p.context().close();
 }
 
+// The help says how to move with this computer's own keys, in a card that stays
+// clear of the panel and of the button bar, and that Escape closes.
+async function howToExplore(browser, width, height) {
+  for (const [platform, key] of [['MacIntel', 'Cmd'], ['Win32', 'Ctrl']]) {
+    const c = await browser.newContext({ viewport: { width, height } });
+    await c.addInitScript(v => Object.defineProperty(navigator, 'platform', { get: () => v }), platform);
+    const p = await c.newPage();
+    await p.goto(URL_, { waitUntil: 'load' });
+    await p.click('.wel-go');
+    await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+    await p.click('.t3-replay');
+    const text = await p.locator('#legendText').innerText();
+    assert.ok(text.includes(key) && !text.includes(key === 'Cmd' ? 'Ctrl' : 'Cmd'), platform + ' reads ' + key);
+    for (const word of ['Drag', 'Scroll', 'Moon', 'not to scale']) assert.ok(text.includes(word), 'help mentions ' + word);
+    const box = sel => p.locator(sel).boundingBox();
+    const [h, bar, right] = [await box('#legendText'), await box('.controls'), await box('.right')];
+    assert.ok(h.x >= 0 && h.x + h.width <= right.x, 'help clear of the panel');
+    assert.ok(h.y + h.height <= bar.y, `help clear of the bar: ${Math.round(h.y + h.height)} / ${Math.round(bar.y)}`);
+    await p.keyboard.press('Escape');
+    assert.ok(!await p.locator('#legendText').isVisible(), 'Escape closes the help');
+    await c.close();
+  }
+}
+
 // The projects are what the page is for: they get half the window or more, the
 // visitor sets the exact share, and the object stays whole in what is left.
 // Every visible text of the list and of a project, by day and by night. The
@@ -609,6 +633,8 @@ async function movableBar(browser) {
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),
     'keyboard': () => keyboard(browser),
+    'how to explore': () => howToExplore(browser, 1440, 900),
+    'how to explore, small window': () => howToExplore(browser, 1100, 700),
     'speed menu': () => speedMenu(browser),
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),

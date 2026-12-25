@@ -567,7 +567,9 @@ function showAbout() {
 let LEGEND_DEFAULT_HTML = null;
 document.addEventListener('DOMContentLoaded', () => {
   const legend = document.getElementById('legendText');
-  if (legend) LEGEND_DEFAULT_HTML = legend.innerHTML;
+  if (!legend) return;
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) legend.querySelectorAll('.mod').forEach(k => { k.textContent = '\u2318 Cmd'; });
+  LEGEND_DEFAULT_HTML = legend.innerHTML;
 });
 
 const ROVER_HELP_HTML = `
@@ -2624,7 +2626,11 @@ function closeSpeedIfOutside(e) {
 }
 document.addEventListener('click', closeSpeedIfOutside);
 document.addEventListener('touchend', closeSpeedIfOutside);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && isSpeedOpen()) setSpeedOpen(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (isSpeedOpen()) setSpeedOpen(false);
+  document.getElementById('legendText').classList.remove('active');
+});
 
 // Mobile: Press-and-hold zoom functionality
 let zoomInterval = null;

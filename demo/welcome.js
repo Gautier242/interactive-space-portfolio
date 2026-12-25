@@ -31,7 +31,7 @@
   // explore", a click on one of the toolbar's buttons (not its background),
   // or opening a project. That is remembered, so a returning visitor is not
   // blinked at again. Removing .attn hands both back their usual look.
-  const KNOWN = 'exploreKnown';
+  const KNOWN = 'exploreKnown2';   // new name when the help changes: it blinks once more
   function attention() {
     const b = helpBtn();
     let known = false;

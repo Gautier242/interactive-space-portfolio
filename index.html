@@ -94,16 +94,24 @@
     </button>
 
     <div class="legend" id="legendText" onclick="toggleHelp()">
-  <ul class="legend-list">
-    <li><b>Click</b> an object in yellow corners <span class="ret legend-ret" role="img" aria-label="Four yellow corner brackets"></span>, like the Sun, Earth, the ISS or Mars, to open its project.</li>
-    <li><b>Drag</b> to move the view, <b>scroll</b> to zoom.</li>
-    <li>The <b>bar below</b> pauses, changes speed, rotates and resets:
-      <span class="legend-bar-row"><svg class="legend-arrow" viewBox="0 0 16 28" aria-hidden="true"><path d="M8 2v20M2.5 16.5 8 22.5l5.5-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><img class="legend-bar" src="images/toolbar-legend.webp" width="374" height="82" alt="The toolbar: Reset, Pause, Speed, Zoom in and out, Rotate, Pan"><svg class="legend-arrow" viewBox="0 0 16 28" aria-hidden="true"><path d="M8 2v20M2.5 16.5 8 22.5l5.5-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
-    <li>Click the <b>Moon</b> to land and drive a rover.</li>
-    <li><b>Object info</b>, at the top, shows or hides the label on what you point at.</li>
-    <li>Sizes and distances are <b>not to scale</b>, and are not meant to be: the map is an illustration.</li>
-  </ul>
-  <div class="legend-close">Click to close</div>
+  <button type="button" class="legend-x" aria-label="Close">&#215;</button>
+  <dl class="legend-list">
+    <dt><b>Click</b> <span class="ret legend-ret" role="img" aria-label="four yellow corners"></span></dt>
+    <dd>Fly to a planet or a spacecraft and read its project</dd>
+    <dt><b>Drag</b> or <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd></dt>
+    <dd>Move around</dd>
+    <dt><b>Scroll</b> or <kbd>+</kbd><kbd>&minus;</kbd></dt>
+    <dd>Zoom in and out</dd>
+    <dt><kbd class="mod">Ctrl</kbd> + <b>scroll</b></dt>
+    <dd>Slide in any direction</dd>
+    <dt><b>Click the Moon</b></dt>
+    <dd>Land and drive a rover</dd>
+    <dt><b>Drag the dots</b> <span class="legend-dots" aria-hidden="true">&#8942;&#8942;</span></dt>
+    <dd>Put the button bar where you like. Point at a button to see what it does</dd>
+    <dt><b>Object info</b></dt>
+    <dd>Show or hide the name of what you point at</dd>
+  </dl>
+  <p class="legend-note">Sizes and distances are not to scale: the map is an illustration.</p>
 </div>
   </section>
   <aside class="right">
