@@ -420,6 +420,60 @@ async function projectsFirst(browser) {
   await p.context().close();
 }
 
+// Away from the opening sunrise the Sun is a surface to look at, not a lamp in
+// the eyes: no white-out, no rays across the map, and it throws off eruptions.
+async function matteSun(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.mouse.move(300, 450);
+  await p.waitForTimeout(1500);                     // the welcome card swallows the wheel while it closes
+  await p.mouse.wheel(0, 40);                       // takes over from the opening shot
+  const look = async (dist, erupt) => {
+    await p.evaluate(([dist, erupt]) => {
+      camera.position.set(0.45, 0.42, 0.79).normalize().multiplyScalar(dist);
+      camera.lookAt(0, 0, 0);
+      if (erupt) SunActivity.erupt(erupt);
+    }, [dist, erupt]);
+    await p.waitForTimeout(400);                    // the Sun's scale follows the camera
+    const at = await p.evaluate(() => {
+      const c = new THREE.Vector3(0, 0, 0).project(camera), d = camera.position.length();
+      return { x: (c.x + 1) / 2 * innerWidth, y: (1 - c.y) / 2 * innerHeight,
+        px: 18 * sun.scale.x / d / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2 };
+    });
+    const png = (await p.screenshot({ clip: { x: 0, y: 130, width: 600, height: 640 } })).toString('base64');
+    return p.evaluate(async ([png, at]) => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+      const g = new OffscreenCanvas(600, 640).getContext('2d');
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, 600, 640).data, X = at.x, Y = at.y - 130;
+      let disc = 0, white = 0, light = 0, outside = 0;
+      const row = { on: [], off: [] };
+      for (let y = 0; y < 640; y++) for (let x = 0; x < 600; x++) {
+        const i = (y * 600 + x) * 4, r = Math.hypot(x - X, y - Y) / at.px, l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        if (r < 0.95) { disc++; light += l; if (Math.min(d[i], d[i + 1], d[i + 2]) > 225) white++; }
+        if (r > 1.1 && r < 4) outside += l;
+        if (Math.abs(x - X) > 150) {
+          const k = Math.abs(y - Y) < 2 ? 'on' : Math.abs(Math.abs(y - Y) - 25) < 4 ? 'off' : null;
+          if (k) row[k].push(l);
+        }
+      }
+      // the median: a planet on that line is not a ray
+      const mid = a => a.sort((u, v) => u - v)[a.length >> 1];
+      return { white: white / disc, light: light / disc, ray: mid(row.on) - mid(row.off), outside };
+    }, [png, at]);
+  };
+  for (const dist of [160, 420, 900]) {
+    const s = await look(dist);
+    assert(s.light > 60, `the Sun is in the picture from ${dist}: ${s.light}`);
+    assert(s.white < 0.03, `the Sun is not a white disc from ${dist}: ${(s.white * 100).toFixed(0)}% white`);
+    assert(s.ray < 6, `no ray crosses the map from ${dist}: +${s.ray.toFixed(1)}`);
+  }
+  const quiet = await look(160), burst = await look(160, 0.35);
+  assert(burst.outside > quiet.outside * 1.08, `an eruption leaves the Sun: ${quiet.outside | 0} -> ${burst.outside | 0}`);
+  assert(!p.errors.length, p.errors.join('\n'));
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -432,6 +486,7 @@ async function projectsFirst(browser) {
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
     'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
+    'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),
     'projects first': () => projectsFirst(browser),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
