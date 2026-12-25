@@ -7,4 +7,9 @@ system to discover publications and projects.
 - Planet and Sun textures by [Solar System Scope](https://www.solarsystemscope.com/textures/),
   licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   (imagery derived from NASA elevation and imagery data).
+- Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio,
+  [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/), Ernie Wright (Gaia DR2, Hipparcos)
+- Star positions and magnitudes: [d3-celestial](https://github.com/ofrohn/d3-celestial),
+  Copyright (c) 2015 Olaf Frohn, BSD 3-Clause
+  ([licence](assets/textures/stars.LICENSE.txt))
 - Built with [three.js](https://threejs.org/) (MIT).

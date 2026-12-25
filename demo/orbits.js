@@ -1,10 +1,8 @@
-/* ORBIT TRAJECTORIES — all of them clearly readable.
+/* ORBIT TRAJECTORIES — quiet continuous hairlines.
  *
- * Mutates the existing materials rather than replacing them, so the original
- * dashed pattern survives (a fresh LineDashedMaterial would need
- * computeLineDistances() re-run on every geometry to dash at all).
+ * Mutates the existing materials rather than replacing them.
  *
- * Every orbit is warm gold and plainly visible. Publication-linked orbits are
+ * Every orbit is warm gold, faint enough not to compete with the planets. Publication-linked orbits are
  * brighter still, so the accent means "there is work here" rather than
  * "this one is legible and the rest are not".
  */
@@ -13,8 +11,8 @@
 
   const BASE = 0xe8cf9a;   // warm gold, all trajectories
   const HOT  = 0xffd27f;   // brighter gold, orbits carrying publications
-  const BASE_OP = 0.5;
-  const HOT_OP  = 0.85;
+  const BASE_OP = 0.09;
+  const HOT_OP  = 0.2;
 
   const pubBodies = new Set(
     (typeof PUBS !== 'undefined' ? PUBS : []).map(p => p.body));
@@ -38,6 +36,7 @@
     const r = line.geometry.attributes.position.getX(0);
     const hot = pubBodies.has(nameForRadius(r));
     const m = line.material;
+    m.gapSize = 0;                      // one continuous hairline
     m.color.setHex(hot ? HOT : BASE);
     m.opacity = hot ? HOT_OP : BASE_OP;
     m.transparent = true;
@@ -52,8 +51,9 @@
       const line = entry && entry.line ? entry.line : entry;
       if (!line || !line.material) return;
       const m = line.material;
+      m.gapSize = 0;
       m.color.setHex(BASE);
-      m.opacity = 0.42;
+      m.opacity = 0.1;
       m.transparent = true;
       m.needsUpdate = true;
     });

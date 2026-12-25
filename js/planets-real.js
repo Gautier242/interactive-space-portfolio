@@ -1,7 +1,7 @@
 // ============================================================================
 // v3 — photorealistic planetary rendering
 // Real imagery-derived textures (Solar System Scope, CC BY 4.0) for the nine
-// textured bodies + Earth's Moon; Earth gets a day/night/specular shader with
+// textured bodies + Earth's Moon; Earth gets a day/night/ocean/cloud shader with
 // a drifting cloud layer; Saturn's ring uses the real ring-alpha strip with an
 // analytic planet shadow; every planet carries its true axial tilt. Small
 // moons and asteroids (no public imagery at useful resolution) use muted
@@ -16,7 +16,7 @@
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var timeUniforms = [];
-  var cloudLayers = [];
+  var cloudShift = { value: 0 };   // shared by every Earth
 
   // ---- load order ------------------------------------------------------------
   // The page loads in stages so what a visitor sees first is complete first:
@@ -84,7 +84,7 @@
   // when the first image is on the texture.
   function tex(file, onLoad) {
     var t = new THREE.Texture();
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     if (/\.jpe?g$/.test(file)) t.format = THREE.RGBFormat;   // as TextureLoader did
     var small = HALF[file];
     if (small && (!HALF_RES || BUMPY[file])) upgrades.push({ t: t, file: file });
@@ -96,6 +96,23 @@
     });
     return t;
   }
+
+  // Desktop only: the two bodies people look at from close up get a 4096 map,
+  // once everything else (spacecraft included) has had time to arrive.
+  var BIG = {
+    '2k_earth_daymap.webp': 1, '2k_earth_nightmap.webp': 1, '2k_earth_clouds.webp': 1
+  };
+  onStage('hires', function () {
+    if (HALF_RES) return;
+    setTimeout(function () {
+      upgrades.forEach(function (u) {
+        if (!BIG[u.file]) return;
+        loadImg('assets/textures/' + u.file.replace('2k_', '4k_'), 'low', function (img) {
+          if (img) { u.t.image = img; u.t.needsUpdate = true; }
+        });
+      });
+    }, 1500);
+  });
 
   // Stage 4. All tex() calls happen while app.js builds the scene, before any
   // image can finish, so 'coarse' cannot fire early.
@@ -131,13 +148,34 @@
   // ==========================================================================
   // Earth: textured day/night shader + specular ocean glint + cloud sphere
   // ==========================================================================
+  var LIGHT = [
+    '// Everything below is computed in linear light and may exceed 1.0: the final',
+    '// pass in demo/cinematic.js exposes and tone-maps it, as a camera would.',
+    'vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }',
+    'const float SUNLIGHT = 2.1;',
+    '// sunlight reddens as it grazes the horizon through an atmosphere',
+    'vec3 dusk(float ndl){ return mix(vec3(1.0,0.36,0.12), vec3(1.0,0.97,0.93), smoothstep(0.0,0.30,ndl)); }',
+    '// hovered body: brighter, with a soft rim, so it reads as clickable while',
+    '// keeping its surface (it used to be washed out to white)',
+    'vec3 hover(vec3 col, float on, vec3 N, vec3 V){',
+    '  float rim = pow(1.0 - clamp(dot(N,V),0.0,1.0), 2.5);',
+    '  return col * (1.0 + 0.5*on) + vec3(0.55,0.72,1.0) * on * (0.05 + 0.9*rim);',
+    '}'
+  ].join('\n');
+
   var EARTH_VERT = [
     'varying vec2 vUv;',
     'varying vec3 vNormalW;',
     'varying vec3 vWorldPos;',
+    'varying vec3 vEast;',
+    'varying vec3 vCenter;',
+    'varying vec3 vPole;',
     'void main() {',
     '  vUv = uv;',
     '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+    '  vEast = mat3(modelMatrix) * vec3(normal.z, 0.0, -normal.x);',
+    '  vPole = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));',
+    '  vCenter = modelMatrix[3].xyz;',
     '  vec4 world = modelMatrix * vec4(position, 1.0);',
     '  vWorldPos = world.xyz;',
     '  gl_Position = projectionMatrix * viewMatrix * world;',
@@ -147,33 +185,64 @@
   var EARTH_FRAG = [
     'uniform sampler2D dayMap;',
     'uniform sampler2D nightMap;',
-    'uniform sampler2D specMap;',
+    'uniform sampler2D cloudMap;',
+    'uniform float uCloudShift;',
     'uniform float uHighlight;',
     'varying vec2 vUv;',
     'varying vec3 vNormalW;',
     'varying vec3 vWorldPos;',
+    'varying vec3 vEast;',
     'void main() {',
     '  vec3 N = normalize(vNormalW);',
-    '  vec3 L = normalize(-vWorldPos);',   // sun sits at the world origin
+    '  vec3 L = normalize(-vWorldPos);',
     '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  vec3 T = vEast / max(length(vEast), 0.02);',
+    '  vec3 B = cross(N, T);',
     '  float ndl = dot(N, L);',
-    '  float day = smoothstep(-0.03, 0.22, ndl);',
-    '  vec3 dayCol = texture2D(dayMap, vUv).rgb;',
-    '  vec3 nightCol = texture2D(nightMap, vUv).rgb;',
-    // city lights: keep only the warm bright pixels, gently boosted
-    '  vec3 cities = nightCol * vec3(1.15, 0.95, 0.75) * 1.25;',
-    '  vec3 col = mix(cities, dayCol, day);',
-    '  col *= 0.25 + 0.75 * clamp(day + 0.08, 0.0, 1.0);',
-    // ocean sun glint from the specular mask
-    '  float specMask = texture2D(specMap, vUv).r;',
-    '  vec3 R = reflect(-L, N);',
-    '  float spec = pow(clamp(dot(R, V), 0.0, 1.0), 32.0) * specMask * day;',
-    '  col += vec3(1.0, 0.97, 0.9) * spec * 0.45;',
-    // thin blue atmospheric rim, lit side only
-    '  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);',
-    '  col += vec3(0.28, 0.47, 0.8) * fres * day * 0.45;',
-    '  col = mix(col, vec3(1.0), uHighlight * 0.62);',   // clear white hover glow
+    '  float cosLat = max(length(vEast), 0.15);',
+    '  vec3 raw = texture2D(dayMap, vUv).rgb;',
+    '  float ocean = smoothstep(0.02, 0.16, raw.b - raw.r) * (1.0 - smoothstep(0.35, 0.6, raw.g));',
+    '  vec3 ground = lin(raw);',
+    '  // deep water is almost black from orbit; the map paints it bright blue',
+    '  ground = mix(ground * 1.15, ground * vec3(0.38,0.62,0.48), ocean);',
+    '  // small-scale relief on land, from the map brightness',
+    '  float h0 = raw.g;',
+    '  float hE = texture2D(dayMap, vUv + vec2(0.0007,0.0)).g;',
+    '  float hN = texture2D(dayMap, vUv + vec2(0.0,0.0010)).g;',
+    '  vec3 Nb = normalize(N - (T*(hE-h0) + B*(hN-h0)) * 1.6 * (1.0-ocean));',
+    '  // clouds sit above the ground: they cast a shadow displaced away from the Sun',
+    '  vec2 cuv = vUv + vec2(uCloudShift, 0.0);',
+    '  float cloud = pow(texture2D(cloudMap, cuv).r, 1.25);',
+    '  vec2 toSun = vec2(dot(L,T)/(6.2832*cosLat), dot(L,B)/3.1416) * 0.010;',
+    '  float shade = pow(texture2D(cloudMap, cuv + toSun).r, 1.25);',
+    '  // cloud tops have relief too: brighter on the side facing the Sun',
+    '  float puff = clamp((cloud - shade) * 1.1, -0.35, 0.35);',
+    '  float direct = clamp((ndl + 0.035) / 1.035, 0.0, 1.0);',
+    '  float directG = clamp((dot(Nb,L) + 0.035) / 1.035, 0.0, 1.0) * smoothstep(-0.05,0.05,ndl);',
+    '  vec3 sunCol = dusk(ndl) * SUNLIGHT;',
+    '  vec3 col = ground * directG * (1.0 - 0.72*shade) * sunCol;',
+    '  // the Sun mirrored on open water: a broad sheen and a tight core',
+    '  vec3 H = normalize(L + V);',
+    '  float nh = max(dot(N,H), 0.0);',
+    '  float fr = 0.03 + 0.97*pow(1.0 - max(dot(V,H),0.0), 5.0);',
+    '  col += sunCol * ocean * (1.0-cloud) * fr * (pow(nh,55.0)*2.6 + pow(nh,420.0)*9.0) * smoothstep(0.0,0.12,ndl);',
+    '  col = mix(col, vec3(0.80,0.82,0.85) * (direct * (1.0 + puff)) * sunCol, clamp(cloud*1.05,0.0,0.97));',
+    '  // air: blue scattering that thickens toward the limb',
+    '  float ndv = clamp(dot(N,V),0.0,1.0);',
+    '  float air = 0.045 + 0.85*pow(1.0-ndv, 3.2);',
+    '  vec3 airCol = mix(vec3(0.70,0.32,0.16), vec3(0.16,0.42,0.95), smoothstep(-0.02,0.28,ndl));',
+    '  col = mix(col, airCol * direct * 1.15, clamp(air,0.0,0.85));',
+    '  // city lights, only where it is truly night, veiled by the clouds',
+    '  vec3 n = texture2D(nightMap, vUv).rgb;',
+    '  float city = pow(max(n.r - 0.10, 0.0) * 1.12, 1.9);',
+    '  float night = 1.0 - smoothstep(-0.16, 0.0, ndl);',
+    '  col += vec3(1.0,0.60,0.26) * city * 3.2 * night * (1.0 - 0.8*cloud) * (0.35 + 0.65*ndv);',
+    '  // starlight and airglow: the night side is dark, not a hole',
+    '  col += (ground*0.8 + vec3(0.02,0.03,0.05)*cloud) * vec3(0.5,0.7,1.0) * 0.030;',
+    '  col = hover(col, uHighlight, N, V);',
     '  gl_FragColor = vec4(col, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <encodings_fragment>',
     '}'
   ].join('\n');
 
@@ -183,43 +252,67 @@
   // ==========================================================================
   var PLANET_FRAG = [
     'uniform sampler2D map;',
+    'uniform sampler2D ringMap;',
+    'uniform float uRing;',
     'uniform float uHighlight;',
     'uniform float uNightFloor;',
+    'uniform float uGain;',
     'uniform float uBump;',
     'varying vec2 vUv;',
     'varying vec3 vNormalW;',
     'varying vec3 vWorldPos;',
+    'varying vec3 vEast;',
+    'varying vec3 vCenter;',
+    'varying vec3 vPole;',
     'float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }',
     'void main() {',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 L = normalize(-vWorldPos);',
-    '  vec3 col = texture2D(map, vUv).rgb;',
-    // day/night from the true sphere normal so the terminator stays clean
-    '  float ndlG = dot(N, L);',
-    '  float day = smoothstep(-0.04, 0.22, ndlG);',
-    // --- surface relief: treat texture brightness as height, derive a bumped
-    // normal, and shade slopes so craters/mountains cast shadows toward the sun
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  vec3 raw = texture2D(map, vUv).rgb;',
+    '  float ndl = dot(N, L);',
+    '  float ndv = max(dot(N, V), 0.0);',
+    '  float lit;',
     '  if (uBump > 0.0) {',
+    '    // airless rock: texture brightness as height, so craters catch the light',
+    '    // and stretch out near the terminator',
     '    vec2 e = vec2(0.0012, 0.0012);',
-    '    float hC = lum(col);',
+    '    float hC = lum(raw);',
     '    float hR = lum(texture2D(map, vUv + vec2(e.x, 0.0)).rgb);',
     '    float hU = lum(texture2D(map, vUv + vec2(0.0, e.y)).rgb);',
-    '    vec3 T = cross(vec3(0.0,1.0,0.0), N);',
-    '    T = length(T) < 0.01 ? vec3(1.0,0.0,0.0) : normalize(T);',
-    '    vec3 B = normalize(cross(N, T));',
-    '    vec3 nT = normalize(vec3(-(hR-hC)*uBump, -(hU-hC)*uBump, 1.0));',
-    '    vec3 Nb = normalize(T*nT.x + B*nT.y + N*nT.z);',
-    '    float relief = clamp(dot(Nb, L), 0.0, 1.0);',
-    '    col *= mix(1.0, 0.5 + 0.7*relief, day);',   // relief shading on the lit side
+    '    vec3 T = vEast / max(length(vEast), 0.02);',
+    '    vec3 B = cross(N, T);',
+    '    vec3 Nb = normalize(N - (T*(hR-hC) + B*(hU-hC)) * uBump);',
+    '    float nb = max(dot(Nb, L), 0.0) * smoothstep(-0.04, 0.05, ndl);',
+    '    // dusty regolith (Lommel-Seeliger): no darkening toward the lit limb',
+    '    lit = mix(nb, 1.5 * nb / (nb + ndv + 0.05), 0.45);',
+    '  } else {',
+    '    // deep atmosphere: soft terminator, darker limb',
+    '    lit = pow(clamp((ndl + 0.03) / 1.03, 0.0, 1.0), 1.1) * (0.62 + 0.38*pow(ndv, 0.5));',
     '  }',
-    '  col *= uNightFloor + (1.0 - uNightFloor) * day;',
-    '  col = mix(col, vec3(1.0), uHighlight * 0.62);',   // clear white hover glow
+    '  if (uRing > 0.0) {',
+    '    // shadow of the rings on the globe: follow the sunbeam to the ring plane',
+    '    float k = dot(vCenter - vWorldPos, vPole) / dot(L, vPole);',
+    '    if (k > 0.0) {',
+    '      float r = length(vWorldPos + L*k - vCenter) / uRing;',
+    '      float a = texture2D(ringMap, vec2((r - 1.24) / 1.03, 0.5)).a * step(1.24, r) * step(r, 2.27);',
+    '      lit *= 1.0 - 0.85*a;',
+    '    }',
+    '  }',
+    '  vec3 alb = lin(mix(vec3(lum(raw)), raw, 0.82)) * uGain;',
+    '  vec3 col = alb * lit * vec3(1.0,0.97,0.93) * SUNLIGHT + alb * uNightFloor;',
+    '  col = hover(col, uHighlight, N, V);',
     '  gl_FragColor = vec4(col, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <encodings_fragment>',
     '}'
   ].join('\n');
 
   // per-body relief strength: strong on airless cratered worlds, none on gas
-  var BUMP = { Moon: 4.0, Mercury: 3.5, Mars: 2.4 };
+  var BUMP = { Moon: 3.0, Mercury: 3.0, Mars: 2.2 };
+  // The photo maps are all stretched to near white; these bring each body back
+  // toward its real reflectance relative to the others.
+  var GAIN = { Moon: 0.5, Venus: 0.55, Saturn: 0.58, Mercury: 0.6, Mars: 0.8, Uranus: 0.75, Jupiter: 0.8 };
 
   // ==========================================================================
   // Procedural material for small moons/asteroids (no public imagery):
@@ -280,7 +373,7 @@
     'varying vec3 vPos;',
     'varying vec3 vNormalW;',
     'varying vec3 vWorldPos;',
-    NOISE,
+    NOISE, LIGHT,
     'void main() {',
     '  vec3 p = vPos;',
     '  float v = fbm(p * uScale) * 0.5 + 0.5;',
@@ -291,10 +384,14 @@
     '  col = mix(col, uColHigh, smoothstep(0.58, 0.92, v));',
     '  vec3 N = normalize(vNormalW);',
     '  vec3 L = normalize(-vWorldPos);',
-    '  float day = smoothstep(-0.04, 0.22, dot(N, L));',
-    '  col *= 0.04 + 0.96 * day;',
-    '  col = mix(col, vec3(1.0), uHighlight * 0.62);',   // clear white hover glow
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  float nb = max(dot(N, L), 0.0) * (1.0 + (v-0.5)*uCrater*0.8);',
+    '  float lit = mix(nb, 1.5 * nb / (nb + max(dot(N,V),0.0) + 0.05), 0.45);',
+    '  col = col * lit * vec3(1.0,0.97,0.93) * SUNLIGHT + col*0.006;',
+    '  col = hover(col, uHighlight, N, V);',
     '  gl_FragColor = vec4(col, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <encodings_fragment>',
     '}'
   ].join('\n');
 
@@ -312,34 +409,37 @@
     Pallas:   { deep: 0x454650, mid: 0x84848f, high: 0xb2b2bd, scale: 3.8, crater: 1.0, contrast: 1.1 }
   };
 
-  function v3c(hex) { return new THREE.Color(hex); }
+  function v3c(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
 
   function makeEarthMaterial() {
+    var clouds = tex('2k_earth_clouds.webp');
+    clouds.wrapS = THREE.RepeatWrapping;   // they drift round the globe
     return new THREE.ShaderMaterial({
       uniforms: {
         dayMap: { value: tex('2k_earth_daymap.webp') },
         nightMap: { value: tex('2k_earth_nightmap.webp') },
-        specMap: { value: tex('2k_earth_specular_map.jpg') },
+        cloudMap: { value: clouds },
+        uCloudShift: cloudShift,
         uHighlight: { value: 0 }
       },
       vertexShader: EARTH_VERT,
-      fragmentShader: EARTH_FRAG
+      fragmentShader: LIGHT + '\n' + EARTH_FRAG
     });
   }
 
   function makeTexturedMaterial(name) {
-    // gas giants keep a faint night floor so the dark limb reads in the scene
-    var nightFloor = (name === 'Jupiter' || name === 'Saturn' ||
-                      name === 'Uranus' || name === 'Neptune') ? 0.05 : 0.04;
     return new THREE.ShaderMaterial({
       uniforms: {
         map: { value: tex(MAPS[name]) },
         uHighlight: { value: 0 },
-        uNightFloor: { value: nightFloor },
+        uNightFloor: { value: 0.006 },
+        uGain: { value: GAIN[name] || 1 },
+        ringMap: { value: null },
+        uRing: { value: 0 },
         uBump: { value: BUMP[name] || 0 }
       },
       vertexShader: EARTH_VERT,
-      fragmentShader: PLANET_FRAG
+      fragmentShader: LIGHT + '\n' + PLANET_FRAG
     });
   }
 
@@ -359,19 +459,73 @@
     });
   }
 
-  function addEarthClouds(target, radius) {
-    var clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * 1.012, 48, 48),
-      new THREE.MeshLambertMaterial({
-        map: tex('2k_earth_clouds.webp'),
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
+  // ==========================================================================
+  // Air seen edge-on: a shell slightly larger than the globe, drawn behind it.
+  // Brightness follows how close each sightline passes to the surface.
+  // color, thickness (planet radii), strength, twilight = how orange it turns
+  // ==========================================================================
+  var AIR = {
+    Earth:   { c: [0.20, 0.46, 1.0],  h: 0.060, k: 1.7, twilight: 1 },
+    Venus:   { c: [1.0, 0.82, 0.55],  h: 0.030, k: 1.0, twilight: 0.3 },
+    Mars:    { c: [0.85, 0.55, 0.40], h: 0.022, k: 0.5, twilight: 0 },
+    Titan:   { c: [0.95, 0.60, 0.25], h: 0.060, k: 0.9, twilight: 0 },
+    Uranus:  { c: [0.50, 0.85, 0.95], h: 0.022, k: 0.6, twilight: 0 },
+    Neptune: { c: [0.25, 0.45, 1.0],  h: 0.022, k: 0.8, twilight: 0 }
+  };
+  var AIR_VERT = [
+    'varying vec3 vWorldPos;',
+    'varying vec3 vCenter;',
+    'void main() {',
+    '  vec4 world = modelMatrix * vec4(position, 1.0);',
+    '  vWorldPos = world.xyz;',
+    '  vCenter = modelMatrix[3].xyz;',
+    '  gl_Position = projectionMatrix * viewMatrix * world;',
+    '}'
+  ].join('\n');
+  var AIR_FRAG = [
+    'uniform vec3 uColor;',
+    'uniform float uR;',
+    'uniform float uH;',
+    'uniform float uK;',
+    'uniform float uTwilight;',
+    'varying vec3 vWorldPos;',
+    'varying vec3 vCenter;',
+    'void main() {',
+    '  vec3 dir = normalize(vWorldPos - cameraPosition);',
+    '  vec3 P = cameraPosition + dir * dot(vCenter - cameraPosition, dir) - vCenter;',
+    '  float h = clamp((length(P) / uR - 1.0) / uH, 0.0, 1.0);',
+    '  float dens = exp(-h * 4.2) * (1.0 - h);',
+    '  vec3 L = normalize(-vCenter);',
+    '  float mu = dot(normalize(P), L);',
+    '  float ahead = max(dot(dir, L), 0.0);',
+    '  // lit side, plus the bright ring when the Sun is behind the planet',
+    '  float lit = smoothstep(-0.30, 0.35, mu) + pow(ahead, 6.0) * smoothstep(-0.75, 0.1, mu) * 1.1;',
+    '  vec3 warm = mix(uColor, vec3(1.0,0.42,0.14), uTwilight * (1.0 - smoothstep(-0.25, 0.22, mu)) * (1.0 - h));',
+    '  vec3 col = warm * dens * lit * uK;',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <encodings_fragment>',
+    '}'
+  ].join('\n');
+
+  function addAir(target, name, radius) {
+    var a = AIR[name];
+    if (!a) return;
+    var shell = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * (1 + a.h) * 1.004, 96, 64),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Vector3(a.c[0], a.c[1], a.c[2]) },
+          uR: { value: radius }, uH: { value: a.h }, uK: { value: a.k },
+          uTwilight: { value: a.twilight }
+        },
+        vertexShader: AIR_VERT, fragmentShader: AIR_FRAG,
+        side: THREE.BackSide, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending
       })
     );
-    clouds.raycast = function () {};
-    target.add(clouds);
-    cloudLayers.push(clouds);
+    shell.raycast = function () {};
+    target.add(shell);
   }
 
   // ==========================================================================
@@ -413,12 +567,11 @@
   // rotation code spin the right node; userData.spinSpeed / tidalLock drive it.
   function createPlanet(d) {
     var name = d.name;
-    var geo = new THREE.SphereGeometry(d.size, 64, 64);
+    var geo = new THREE.SphereGeometry(d.size, 128, 96);
     var mesh;
 
     if (name === 'Earth') {
       mesh = new THREE.Mesh(geo, makeEarthMaterial());
-      addEarthClouds(mesh, d.size);
     } else if (MAPS[name]) {
       mesh = new THREE.Mesh(geo, makeTexturedMaterial(name));
     } else if (ROCK_RECIPES[name]) {
@@ -428,6 +581,8 @@
         color: d.color, roughness: d.roughness || 0.7, metalness: 0
       }));
     }
+
+    addAir(mesh, name, d.size);
 
     var tidal = TIDAL_MOONS.indexOf(name) !== -1;
     var spin = spinSpeedFor(name);
@@ -457,8 +612,10 @@
     'varying vec3 vLocal;',
     'varying vec3 vWorldPos;',
     'varying vec3 vPlanetPos;',
+    'varying vec3 vAxis;',
     'void main() {',
     '  vLocal = position;',
+    '  vAxis = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));',
     '  vec4 world = modelMatrix * vec4(position, 1.0);',
     '  vWorldPos = world.xyz;',
     '  vPlanetPos = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;',
@@ -473,20 +630,26 @@
     'varying vec3 vLocal;',
     'varying vec3 vWorldPos;',
     'varying vec3 vPlanetPos;',
+    'varying vec3 vAxis;',
     'void main() {',
     '  float r = length(vLocal.xy);',
     '  float t = clamp((r - uInner) / (uOuter - uInner), 0.0, 1.0);',
     '  vec4 c = texture2D(ringMap, vec2(t, 0.5));',
-    // lighting: rings scatter sunlight; darker when the planet blocks the sun
-    '  vec3 planetPos = vPlanetPos;',
-    '  float planetR = uInner / 1.35;',
-    '  vec3 fdir = normalize(vWorldPos);',
-    '  float along = dot(planetPos, fdir);',
-    '  float perp = length(planetPos - fdir * along);',
-    '  float behind = step(length(planetPos), length(vWorldPos));',
-    '  float occl = (1.0 - smoothstep(planetR * 0.72, planetR * 1.02, perp)) * behind;',
-    '  vec3 col = c.rgb * (0.32 + 0.68 * (1.0 - occl));',
+    '  vec3 L = normalize(-vWorldPos);',
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  // shadow of the globe across the rings',
+    '  float planetR = uInner / 1.24;',
+    '  float along = dot(vPlanetPos, -L);',
+    '  float perp = length(vPlanetPos + L * along);',
+    '  float behind = step(length(vPlanetPos), length(vWorldPos));',
+    '  float sun = 1.0 - (1.0 - smoothstep(planetR * 0.96, planetR * 1.03, perp)) * behind;',
+    '  // sunlit face, or light filtering through from the other side',
+    '  float face = dot(vAxis, L) * dot(vAxis, V) > 0.0 ? 1.0 : 0.35;',
+    '  float glow = pow(max(dot(-V, L), 0.0), 8.0) * 1.2;   // ice sparkles when backlit',
+    '  vec3 col = lin(c.rgb) * SUNLIGHT * (0.95 * face + glow) * sun + lin(c.rgb) * 0.006;',
     '  gl_FragColor = vec4(col, c.a);',
+    '  #include <tonemapping_fragment>',
+    '  #include <encodings_fragment>',
     '}'
   ].join('\n');
 
@@ -501,13 +664,17 @@
         uOuter: { value: outer }
       },
       vertexShader: RING_VERT,
-      fragmentShader: RING_FRAG,
+      fragmentShader: LIGHT + '\n' + RING_FRAG,
       transparent: true,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     var ring = new THREE.Mesh(geo, mat);
     ring.rotation.x = Math.PI / 2;
+    // the globe needs the same strip to receive the ring shadow
+    var globe = planetGroup.userData.spinTarget.material.uniforms;
+    globe.ringMap.value = mat.uniforms.ringMap.value;
+    globe.uRing.value = planetSize;
     // ring is added to the tilt group, so it shares Saturn's 26.7° obliquity
     planetGroup.add(ring);
     return ring;
@@ -557,9 +724,7 @@
     if (reducedMotion) return;
     var dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
     lastT = t;
-    for (var i = 0; i < cloudLayers.length; i++) {
-      cloudLayers[i].rotation.y += dt * 0.0085; // clouds drift relative to surface
-    }
+    cloudShift.value = (cloudShift.value + dt * 0.0014) % 1;   // clouds drift over the surface
     for (var j = 0; j < timeUniforms.length; j++) timeUniforms[j].value = t;
   }
 

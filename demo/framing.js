@@ -1,90 +1,85 @@
-/* HERO FRAMING — the default view, recomposed.
- * The stock camera sits at (250,200,250) looking dead at the origin: high,
- * symmetrical, centred. That angle flattens the orbits into concentric
- * circles and pushes Jupiter outward off-frame. This drops close to the
- * ecliptic so the orbits compress into ellipses, pushes the Sun off the
- * centre onto a thirds line, and adds a slow idle drift that surrenders the
- * moment the visitor touches anything.
+/* OPENING SHOT — sunrise over the Earth.
+ * The camera hangs just behind the Earth, on its night side, looking back at
+ * the Sun: a huge crescent in the foreground, the other planets far beyond.
+ * It travels with the Earth so the composition holds, with a slow sway that
+ * surrenders the moment the visitor touches anything. Zooming out from here
+ * leads to the whole system.
  */
 (function () {
   const panel = document.getElementById('leftPanel');
   if (!panel || typeof camera === 'undefined') return;
 
-  const PORTRAIT = panel.clientHeight > panel.clientWidth;
+  // Where everything stands when the curtain rises (radians, added to the
+  // Earth's own angle for the planets). Random positions used to put a
+  // different planet in the way on every visit.
+  const EARTH = 1.1;
+  const CAST = { Mercury: 2.5, Venus: 2.75, Mars: 3.5, Jupiter: 2.86, Saturn: 3.36, Uranus: 3.05, Neptune: 2.7 };
+  bodies.Earth.angle = EARTH;
+  Object.keys(CAST).forEach(n => { if (bodies[n]) bodies[n].angle = EARTH + CAST[n]; });
+  // satellites run at a multiple of their angle (app.js: Moon x8, ISS x12)
+  if (bodies.Moon) bodies.Moon.angle = (EARTH + 1.9) / 8;
+  if (bodies.ISS) bodies.ISS.angle = (EARTH - 1.2) / 12;
 
-  // Elevation is a trade, not a "lower is better". Near the ecliptic the
-  // orbits collapse into a thin horizontal band and a tall panel fills with
-  // dead black; too high and they go back to flat concentric circles.
-  // ~20° keeps the ellipses open while still reading as depth.
-  // Sit near app.js's own starting distance (~406). The old 205 was half
-  // that, so the scene visibly snapped from wide to close on load — two
-  // views for the price of one — and the default was tighter than wanted.
-  const R = PORTRAIT ? 350 : 380;
-  const ELEV = (PORTRAIT ? 20 : 26) * Math.PI / 180;
-  const Y = R * Math.tan(ELEV);
+  // Camera relative to the Earth, in scene units: away from the Sun,
+  // sideways, up; then the point looked at, on the same axes.
+  const TALL = { out: 21, side: 5.5, up: 7.5, aimOut: -60, aimSide: 0, aimUp: 3 };
+  const WIDE = { out: 17, side: 9, up: 6, aimOut: -60, aimSide: 8, aimUp: 3 };
 
-  // The Sun is centred, on every screen. This used to aim off-centre so the
-  // Sun rode a thirds line, which composes nicely at one window size and
-  // reads as "the view is shifted and looks weird" at the rest — the offset
-  // is a fixed fraction of R, but how far off-centre that LOOKS depends on
-  // the panel's aspect ratio, so no single value works everywhere. Mobile
-  // had already dropped it for that reason; desktop now does the same.
-  const DOWN = 0;
-  const SIDE = 0;
-
-  const aim = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const right = new THREE.Vector3();
+  const e = new THREE.Vector3(), out = new THREE.Vector3(), side = new THREE.Vector3(), aim = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-
-  let az = Math.PI * 0.28;
+  let sway = 0;
   function place() {
-    camera.position.set(Math.cos(az) * R, Y, Math.sin(az) * R);
-    // offset the aim point in screen space, so the Sun lands off-centre no
-    // matter where the drift has carried the camera
-    dir.set(0, 0, 0).sub(camera.position).normalize();
-    right.crossVectors(dir, UP).normalize();
-    aim.set(0, 0, 0).addScaledVector(right, SIDE).addScaledVector(UP, DOWN);
+    const b = bodies.Earth;
+    out.set(Math.cos(b.angle), 0, Math.sin(b.angle));
+    side.crossVectors(UP, out);
+    e.copy(out).multiplyScalar(b.orbit);
+    const s = panel.clientHeight > panel.clientWidth ? TALL : WIDE;
+    camera.position.copy(e).addScaledVector(out, s.out).addScaledVector(side, s.side + Math.sin(sway) * 1.2).addScaledVector(UP, s.up + Math.sin(sway * 0.7) * 0.5);
+    aim.copy(e).addScaledVector(out, s.aimOut).addScaledVector(side, s.aimSide).addScaledVector(UP, s.aimUp);
     camera.lookAt(aim);
   }
   place();
 
-  // ---- idle drift -------------------------------------------------------
   // Motion on arrival reads as "alive"; motion that fights your input reads
-  // as broken. So it stops permanently on the first real interaction.
-  let drifting = true;
+  // as broken. So the shot stops permanently on the first real interaction.
+  let directing = true;
+  const EVENTS = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
   const stop = () => {
-    drifting = false;
-    ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(t =>
-      window.removeEventListener(t, stop, true));
+    directing = false;
+    EVENTS.forEach(t => window.removeEventListener(t, stop, true));
   };
-  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(t =>
-    window.addEventListener(t, stop, { capture: true, passive: true }));
+  EVENTS.forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) drifting = false;
-
-  let last = performance.now();
-  (function drift(now) {
-    requestAnimationFrame(drift);
+  const turn = new THREE.Quaternion();
+  let last = performance.now(), lastAngle = bodies.Earth.angle;
+  (function frame(now) {
+    requestAnimationFrame(frame);
     const dt = Math.min(0.05, ((now || performance.now()) - last) / 1000);
     last = now || performance.now();
-    if (!drifting || window.__tourDriving) return;
-    az += dt * 0.012;           // ~8.7 minutes for a full revolution
-    place();
+    const moved = bodies.Earth.angle - lastAngle;
+    lastAngle = bodies.Earth.angle;
+    if (window.__tourDriving) return;
+    if (directing) {
+      if (!still) sway += dt * 0.09;
+      place();
+      return;
+    }
+    // Once the visitor drives, keep carrying them along with the Earth while
+    // they are near it, and let go progressively as they pull back.
+    const w = 1 - THREE.MathUtils.smoothstep(camera.position.length(), 160, 320);
+    if (!moved || w <= 0) return;
+    turn.setFromAxisAngle(UP, -moved * w);
+    camera.position.applyQuaternion(turn);
+    camera.quaternion.premultiply(turn);
   })();
 
-  // Let the tutorial drive the camera without the drift fighting it, and
-  // hand control back afterwards from wherever it left off.
+  // Lets the publication flights (camera.js) take the camera without this
+  // loop fighting them, and give it back afterwards.
   window.__framing = {
+    get opening() { return directing && !window.__tourDriving; },   // reticles.js: no brackets on the opening shot
     suspend() { window.__tourDriving = true; },
-    resume(fromCamera) {
-      if (fromCamera) az = Math.atan2(camera.position.z, camera.position.x);
-      window.__tourDriving = false;
-    },
+    resume() { window.__tourDriving = false; },
     place,
-    get R() { return R; },
-    get Y() { return Y; },
-    setAz(a) { az = a; place(); },
-    getAz() { return az; },
   };
 })();

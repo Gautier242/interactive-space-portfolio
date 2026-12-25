@@ -68,6 +68,7 @@
   // the pulse uses scale and colour, which nothing else touches.
   const legend = document.getElementById('legendText');
   const PULSE = new Set(['Sun', 'Earth', 'Mars']);
+  const GOLD = new THREE.Color(0xffd27f).convertSRGBToLinear();
   const YELLOW = new THREE.Color(0xffff00), WHITE = new THREE.Color(0xffffff);
   let pulsing = false;
   let openedAt = 0;
@@ -133,6 +134,8 @@
     const k = (h / 2) / Math.tan((camera.fov * Math.PI / 180) / 2);
 
     for (const it of items) {
+      // app.js drives them bright yellow; the map wants them discreet
+      if (!pulsing) { it.ret.material.opacity = window.__framing && window.__framing.opening ? 0 : 0.32; it.ret.material.color.copy(GOLD); }
       it.mesh.getWorldPosition(v);
       const d = camera.position.distanceTo(v);
       const px = (radiusOf(it.mesh) / Math.max(d, 0.001)) * k * 2;

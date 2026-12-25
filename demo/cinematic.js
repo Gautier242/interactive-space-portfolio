@@ -1,9 +1,10 @@
 /* VARIANT B — CINEMATIC REALISM
  * Replaces the flat forward render with a graded HDR pipeline:
- * ACES filmic tone mapping, selective bloom on the Sun, cast shadows,
- * and a deeper multi-layer starfield.
+ * the scene is drawn in linear light into a half-float buffer, very bright
+ * parts bloom, then one last pass exposes, tone-maps (ACES) and grades it.
+ * The sky is the real one: catalogued stars and a faint Milky Way.
  * Additive: app.js is untouched. We take over the draw call by swapping
- * renderer.render for a composer pass.
+ * renderer.render.
  */
 (function () {
   if (typeof renderer === 'undefined' || typeof scene === 'undefined') return;
@@ -13,8 +14,9 @@
   // textures as sRGB is the classic wash-out bug: the albedo maps get
   // treated as linear, then gamma-encoded on the way out, and every planet
   // blows to white. Tag the colour maps first, then grade.
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  // Tone mapping happens in the final pass, on the whole image. outputEncoding
+  // stays sRGB because real-models.js reads it; it has no effect on the buffer.
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   scene.traverse(o => {
@@ -41,157 +43,187 @@
   // substituted per focused body, not a global point shadow.
   renderer.shadowMap.enabled = false;
 
-  // ---- 3. deep starfield ----------------------------------------------
-  // Three parallax shells at different radii and magnitudes. The originals
-  // sit at one radius with 0.2 saturation, which reads as flat noise; real
-  // star colour runs from ~3000 K (orange) to ~12000 K (blue-white).
-  // The stock 25k-point field stays, but muted, so the new shells read as
-  // added depth rather than doubled density.
+  const mobile = document.documentElement.classList.contains('mobile-device');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- 3. the real sky -------------------------------------------------
+  // 19,054 stars to magnitude 7.2 (d3-celestial, from Hipparcos), 8 bytes each:
+  // unit direction as int16 x3, magnitude, colour index. Built in equatorial
+  // axes, then tilted by the obliquity so our orbits lie on the real ecliptic.
+  // The sky is at infinity: it follows the camera and never shifts.
   scene.traverse(o => {
-    if (o.isPoints && o.geometry.attributes.position.count > 20000) {
-      o.material.opacity = 0.35;
-      o.material.transparent = true;
-    }
+    if (o.isPoints && o.geometry.attributes.position.count > 5000) o.visible = false;
   });
+  const sky = new THREE.Group();
+  sky.rotation.x = -23.44 * Math.PI / 180;
+  scene.add(sky);
 
-  // A soft round dot. Square GL points are the single biggest tell that a
-  // starfield was not art-directed.
-  const dot = (() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const g = c.getContext('2d').createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.55)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 32, 32);
-    const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
-    return t;
-  })();
-
-  // Same reasoning as the stock field in app.js: these are built point by point
-  // in JS before the first frame, and a phone screen shows a fraction of the
-  // sky a desktop does. Counts only - radius, size and brightness are
-  // untouched, so the look is the same field at lower density.
-  // Desktop gets 30% more than the base counts below: the opening view still
-  // read as sparse on a laptop, while phones were judged dense enough.
-  const M = document.documentElement.classList.contains('mobile-device') ? 0.4 : 1.3;
-  // Raised by about half (from 9000/4000/900) because the opening view read
-  // as sparse. These shells are drawn at a fixed pixel size
-  // (sizeAttenuation: false) and sit far outside the zoom range, so their
-  // density on screen is the same at every zoom: adding here cannot crowd a
-  // close-up. The stock field in app.js is the one that grows as you
-  // approach, so it is left alone.
-  const SHELLS = [
-    { n: Math.round(13000 * M), r: 3600, size: 1.6, bright: 0.42 },
-    { n: Math.round(6000 * M),  r: 2400, size: 2.6, bright: 0.62 },
-    { n: Math.round(1400 * M),  r: 1500, size: 4.2, bright: 0.85 },
-  ];
-  const starLayers = [];
-  SHELLS.forEach(s => {
+  const starMat = new THREE.ShaderMaterial({
+    uniforms: { uDpr: { value: 1 }, uFade: { value: 1 }, uSize: { value: mobile ? 1.25 : 1.7 } },
+    vertexShader: `
+      attribute vec2 star;            // magnitude, B-V
+      uniform float uDpr, uFade, uSize;
+      varying vec3 vCol;
+      varying float vSoft;
+      void main() {
+        vec3 d = normalize(mat3(modelMatrix) * position);
+        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + d * 5000.0, 1.0);
+        float m = star.x;
+        float px = uSize + max(0.0, 2.6 - m) * 0.55;
+        gl_PointSize = px * uDpr;
+        float I = 2.4 * pow(10.0, -0.25 * (m - 2.0));
+        vec3 c = star.y < 0.4 ? mix(vec3(0.62,0.76,1.0), vec3(1.0), clamp((star.y+0.3)/0.7,0.0,1.0))
+                              : mix(vec3(1.0), vec3(1.0,0.60,0.32), clamp((star.y-0.4)/1.3,0.0,1.0));
+        vCol = c * I * uFade;
+        vSoft = px;
+      }`,
+    fragmentShader: `
+      varying vec3 vCol;
+      varying float vSoft;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        float a = exp(-r * r * 3.2) * (1.0 - smoothstep(0.8, 1.0, r));
+        gl_FragColor = vec4(vCol * a, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  fetch('assets/textures/stars.bin').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(buf => {
+    const n = buf.byteLength >> 3, view = new DataView(buf);
+    const pos = new Float32Array(n * 3), star = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) pos[i * 3 + k] = view.getInt16(i * 8 + k * 2, true) / 32767;
+      star[i * 2] = view.getUint8(i * 8 + 6) / 25 - 1.5;
+      star[i * 2 + 1] = (view.getUint8(i * 8 + 7) - 40) / 80;
+    }
     const g = new THREE.BufferGeometry();
-    const pos = [], col = [];
-    const c = new THREE.Color();
-    for (let i = 0; i < s.n; i++) {
-      // uniform on a sphere, so density does not clump at the poles
-      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
-      const rr = Math.sqrt(1 - u * u) * s.r * (0.85 + Math.random() * 0.3);
-      pos.push(Math.cos(th) * rr, u * s.r, Math.sin(th) * rr);
-      // stellar colour: mostly cool white, a real tail of orange giants
-      const t = Math.random();
-      if (t < 0.12) c.setHSL(0.06, 0.65, 0.62 * s.bright);        // K/M orange
-      else if (t < 0.26) c.setHSL(0.11, 0.45, 0.78 * s.bright);   // G yellow
-      else if (t < 0.88) c.setHSL(0.58, 0.10, 0.86 * s.bright);   // A/F white
-      else c.setHSL(0.60, 0.55, 0.92 * s.bright);                 // B blue
-      col.push(c.r, c.g, c.b);
-    }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({
-      size: s.size, map: dot, alphaTest: 0.02,
-      vertexColors: true, transparent: true,
-      opacity: 0.9, sizeAttenuation: false, depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }));
-    pts.userData.parallax = s.r;
-    scene.add(pts);
-    starLayers.push(pts);
-  });
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('star', new THREE.BufferAttribute(star, 2));
+    const pts = new THREE.Points(g, starMat);
+    pts.frustumCulled = false;
+    pts.renderOrder = -9;
+    pts.raycast = () => {};
+    pts.userData.parallax = 1;        // camera.js finds the sky by this mark
+    sky.add(pts);
+  }).catch(e => console.warn('[sky] stars unavailable', e));
 
-  // ---- 4. bloom --------------------------------------------------------
-  // Threshold-gated, not layer-selective: the Sun is the only thing in this
-  // scene bright enough to clear 0.62, so a single pass is enough. If we
-  // later add other emissives, this needs a proper two-pass selective bloom
-  // (bloom layer rendered separately, added over the beauty pass) or the
-  // planet speculars start hazing over.
-  const composer = new THREE.EffectComposer(renderer);
-  composer.addPass(new THREE.RenderPass(scene, camera));
-
-  // The Sun read as a white disc because three brightenings compound: its
-  // material is unlit (full-value texture), ACES then rolls the highlights
-  // toward white, and bloom piles more white on top. Pull the source
-  // luminance down so the core keeps its orange, and let bloom supply the
-  // brightness instead of the material.
-  (function dimSun() {
-    const K = 0.62;
-    sun.traverse(o => {
-      // not the yellow corners: dimmed to olive they all but vanished, while
-      // every other body's corners stay full yellow
-      if (o === sun.userData.reticle) return;
-      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-      mats.forEach(m => {
-        if (m.color) m.color.multiplyScalar(K);
-        if (m.uniforms) {
-          ['uBrightness', 'uIntensity', 'uExposure'].forEach(u => {
-            if (m.uniforms[u] && typeof m.uniforms[u].value === 'number') m.uniforms[u].value *= K;
-          });
-        }
-      });
+  // NASA Deep Star Maps 2020 (Milky Way only, no bright stars). Kept very
+  // faint, with its grey floor removed, so the black stays black.
+  PlanetsReal.onStage('hires', () => {
+    new THREE.TextureLoader().load(`assets/textures/${mobile ? 2 : 4}k_milkyway.webp`, t => {
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+      const mw = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
+        uniforms: { map: { value: t }, uFade: starMat.uniforms.uFade },
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = position;
+            vec3 d = mat3(modelMatrix) * position;
+            gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + d * 6000.0, 1.0);
+          }`,
+        fragmentShader: `
+          uniform sampler2D map; uniform float uFade;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float ra = atan(-d.z, d.x);
+            vec2 uv = vec2(fract(0.5 - ra / 6.2831853), asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+            vec3 c = pow(texture2D(map, uv).rgb, vec3(2.2));
+            gl_FragColor = vec4(max(c - 0.095, 0.0) * 0.085 * uFade, 1.0);
+          }`,
+        side: THREE.BackSide, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+      }));
+      mw.frustumCulled = false;
+      mw.renderOrder = -10;
+      mw.raycast = () => {};
+      sky.add(mw);
     });
-  })();
+  }, 20000);
 
-  const bloom = new THREE.UnrealBloomPass(
-    new THREE.Vector2(1, 1),
-    0.72,  // strength — supplies the halo, not the core
-    0.62,  // radius — wider and softer reads as glare rather than a blob
-    0.75   // threshold
-  );
-  composer.addPass(bloom);
+  // ---- 4. the image: half-float buffer, bloom, final grade --------------
+  // Light above 1.0 has to survive until the end, or the Sun and a white cloud
+  // would be the same white. Desktop also gets 2x antialiasing here (drawing
+  // into a buffer bypasses the canvas's own); three's default of 4x cost 8 ms
+  // more per frame on a high-density screen.
+  const hdr = renderer.capabilities.isWebGL2 &&
+    !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
+  const opts = {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat,
+    type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
+  };
+  const frame = hdr && !mobile
+    ? new THREE.WebGLMultisampleRenderTarget(1, 1, opts)
+    : new THREE.WebGLRenderTarget(1, 1, opts);
+  if (hdr && !mobile) frame.samples = 2;
 
-  const copy = new THREE.ShaderPass(THREE.CopyShader);
-  copy.renderToScreen = true;
-  composer.addPass(copy);
+  // Only what outshines sunlit ground blooms: the Sun, glints, brightest stars.
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(1, 1), 0.30, 0.80, hdr ? 1.9 : 0.9);
+  // A mirror-like panel can catch the Sun thousands of times over; cap what
+  // feeds the bloom so a glint stays a glint instead of fogging the frame.
+  const hp = bloom.materialHighPassFilter;
+  hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );',
+    'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 7.0 ) );');
+  if (hdr) {
+    [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]
+      .forEach(t => { t.texture.type = THREE.HalfFloatType; });
+  }
 
-  // Bloom runs five mip levels of separable blur. Profiled at 1.80 ms/frame,
-  // 45% of the whole render loop — the largest single per-frame cost in the
-  // app, bigger than every demo/ tick loop put together. It is a blur, so most
-  // of that resolution is thrown away by the blur itself. ?bloom=0.5 renders
-  // the blur chain at half resolution to compare. Default 1 = shipped look,
-  // unchanged.
+  const grade = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: frame.texture }, uExposure: { value: 1.0 },
+      uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float uExposure, uTime; uniform vec2 uRes;
+      varying vec2 vUv;
+      // ACES filmic curve, Stephen Hill's fit
+      vec3 aces(vec3 c) {
+        c = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777) * c;
+        c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+        return clamp(mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602) * c, 0.0, 1.0);
+      }
+      float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      void main() {
+        vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(60.0)) * uExposure;
+        // soft lens falloff toward the corners
+        vec2 d = (vUv - 0.5) * vec2(min(uRes.x / uRes.y, 1.4), 1.0);
+        c *= 1.0 - 0.30 * smoothstep(0.25, 0.95, length(d));
+        // cool shadows, neutral-warm highlights
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c *= mix(vec3(0.93, 1.0, 1.10), vec3(1.02, 1.0, 0.97), smoothstep(0.0, 0.45, l));
+        c = aces(c / 0.6);
+        c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+        // film grain: barely visible, and it hides banding in the dark gradients
+        c += (hash(gl_FragCoord.xy + uTime) - 0.5) * 0.018;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const screen = new THREE.FullScreenQuad(grade);
+
+  // The bloom is the largest per-frame cost and it is a blur; ?bloom=0.5
+  // runs it at half resolution to compare.
   const BLOOM_SCALE = parseFloat(new URLSearchParams(location.search).get('bloom')) || 1;
-  function sizeComposer() {
+  function sizeFrame() {
     const el = document.getElementById('leftPanel');
-    const w = el.clientWidth, h = el.clientHeight;
-    composer.setSize(w, h);
+    const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight), dpr = renderer.getPixelRatio();
+    frame.setSize(Math.round(w * dpr), Math.round(h * dpr));
     bloom.setSize(Math.max(1, Math.round(w * BLOOM_SCALE)),
                   Math.max(1, Math.round(h * BLOOM_SCALE)));
+    grade.uniforms.uRes.value.set(w, h);
+    starMat.uniforms.uDpr.value = dpr;
   }
-  sizeComposer();
-  window.addEventListener('resize', sizeComposer);
-  // Every frame of a divider drag used to land here: the composer's two
-  // targets plus five bloom mip pairs reallocated per frame, ~17 render
-  // targets a frame. The bloom chain is a blur, so a buffer a frame or two
-  // behind the panel is invisible; resize it once the panel settles, on the
-  // same 150 ms as the renderer (app.js panelResized). Phones change size in
-  // discrete stops and keep the immediate resize.
-  const mobile = document.documentElement.classList.contains('mobile-device');
+  sizeFrame();
+  window.addEventListener('resize', sizeFrame);
+  // Reallocating every buffer on each frame of a divider drag is expensive:
+  // wait until the panel settles, on the same 150 ms as the renderer (app.js
+  // panelResized). Phones change size in discrete stops and resize at once.
   let idle = 0;
   new ResizeObserver(() => {
-    if (mobile) { sizeComposer(); return; }
+    if (mobile) { sizeFrame(); return; }
     clearTimeout(idle);
-    idle = setTimeout(sizeComposer, 150);
+    idle = setTimeout(sizeFrame, 150);
   }).observe(document.getElementById('leftPanel'));
 
   // ---- 5. take over the draw call -------------------------------------
@@ -199,15 +231,14 @@
   // intercept that one call rather than forking the loop, so every bit of
   // existing camera/animation logic keeps running unchanged.
   const rawRender = renderer.render.bind(renderer);
-  let inComposer = false;
   renderer.render = function (sc, cam) {
-    if (inComposer || sc !== scene || cam !== camera) return rawRender(sc, cam);
-    // counter-drift the star shells for parallax depth
-    starLayers.forEach((l, i) => {
-      l.position.copy(camera.position).multiplyScalar(0.02 * (i + 1));
-    });
-    inComposer = true;
-    composer.render();
-    inComposer = false;
+    if (sc !== scene || cam !== camera) return rawRender(sc, cam);
+    starMat.uniforms.uFade.value = starMat.opacity;   // camera.js dims the sky close up on phones
+    if (!still) grade.uniforms.uTime.value = (performance.now() / 41 | 0) % 97;   // grain at 24 fps
+    renderer.setRenderTarget(frame);
+    rawRender(scene, camera);
+    bloom.render(renderer, null, frame, 0, false);
+    renderer.setRenderTarget(null);
+    screen.render(renderer);
   };
 })();
