@@ -332,7 +332,7 @@ function renderPublications() {
         <div class="pub-image">
           <img ${firstTwo++ < 2
               ? `src="${pub.img}" srcset="${window.imgSrcset(pub.img)}" fetchpriority="high"`
-              : `data-src="${pub.img}" data-srcset="${window.imgSrcset(pub.img)}"`} sizes="(max-width: 900px) 100vw, 120px" alt="${pub.title}" onerror="this.onerror=null;this.srcset='';this.src=window.PLACEHOLDER_IMG"/>
+              : `data-src="${pub.img}" data-srcset="${window.imgSrcset(pub.img)}"`} sizes="(max-width: 900px) 100vw, 208px" alt="${pub.title}" onerror="this.onerror=null;this.srcset='';this.src=window.PLACEHOLDER_IMG"/>
         </div>
         <div class="pub-content">
           <div class="pub-header">
@@ -475,9 +475,21 @@ function showDetail(item) {
   // rather than fetching the 1000w fallback and then correcting itself.
   // imgAnimated wins here when present: it is too heavy for the list, but this
   // is the only view large enough to read it.
-  detailImg.sizes = '(max-width: 800px) 75vw, 500px';
-  detailImg.srcset = item.imgAnimated ? '' : window.imgSrcset(item.img);
-  detailImg.src = item.imgAnimated || item.img;
+  detailImg.sizes = '(max-width: 800px) 95vw, 1000px';
+  detailImg.srcset = window.imgSrcset(item.img);
+  detailImg.src = item.img;
+  detailImg.alt = item.title;
+  // the animation weighs megabytes: the still holds its place until it is there
+  detailImg.dataset.for = item.id;
+  if (item.imgAnimated) {
+    const moving = new Image();
+    moving.onload = () => {
+      if (detailImg.dataset.for !== item.id) return;
+      detailImg.srcset = '';
+      detailImg.src = item.imgAnimated;
+    };
+    moving.src = item.imgAnimated;
+  }
   detailImg.onerror = function() {
     this.onerror = null;
     this.srcset = '';
@@ -763,9 +775,12 @@ scene.background = new THREE.Color(0x000000);
 // follow. sceneShift is the same thing downwards, for the open legend (tour3).
 const readingPanel = document.querySelector('.right');
 let sceneShift = 0;
+let lastCover = 0;
 function coveredWidth() {
   if (isMobileDevice || document.fullscreenElement === leftPanel) return 0;
-  return Math.max(0, leftPanel.clientWidth - readingPanel.offsetLeft);
+  // a project read over the whole window leaves no map to centre in: stay put
+  if (document.querySelector('.read-wide #detailView.active')) return lastCover;
+  return lastCover = Math.max(0, leftPanel.clientWidth - readingPanel.offsetLeft);
 }
 
 const camera = new THREE.PerspectiveCamera(50, leftPanel.clientWidth / leftPanel.clientHeight, 0.1, 15000);

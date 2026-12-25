@@ -1,5 +1,5 @@
-/* LAYOUT — full screen for the map. Desktop only: the phone stacks the
- * panels and has its own split stops.
+/* LAYOUT — full screen for the map, and the width of the reading panel.
+ * Desktop only: the phone stacks the panels and has its own split stops.
  */
 (function () {
   if (document.documentElement.classList.contains('mobile-device')) return;
@@ -32,6 +32,63 @@
   });
   // no Fullscreen API (older Safari on a desktop): no button
   if (!left.requestFullscreen) full.hidden = true;
+
+  // ---- the reading panel: drag its edge, or read over the whole window -----
+  const root = document.documentElement, panel = document.querySelector('.right');
+  const KEY = 'panelWidth';           // % of the window
+  let share = NaN;
+  try { share = parseFloat(localStorage.getItem(KEY)); } catch (_) {}
+  const grip = document.createElement('div');
+  grip.className = 'panel-grip';
+  grip.tabIndex = 0;
+  grip.title = 'Drag to resize. Double-click to reset.';
+  Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Width of the projects panel', 'aria-valuemin': 20, 'aria-valuemax': 80 })
+    .forEach(([k, v]) => grip.setAttribute(k, v));
+  panel.after(grip);
+  const measured = () => panel.getBoundingClientRect().width / innerWidth * 100;
+  function setShare(v, keep) {
+    share = Math.min(80, Math.max(20, v));
+    if (share) root.style.setProperty('--user-w', share + 'vw');
+    else root.style.removeProperty('--user-w');
+    grip.setAttribute('aria-valuenow', Math.round(share || 54));
+    if (keep) try { share ? localStorage.setItem(KEY, share) : localStorage.removeItem(KEY); } catch (_) {}
+  }
+  setShare(share);
+  let from = null;                    // pointer x and share where the drag began
+  grip.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    grip.setPointerCapture(e.pointerId);
+    from = [e.clientX, measured()];
+    root.classList.add('sizing');
+  });
+  grip.addEventListener('pointermove', e => {
+    if (from && e.clientX !== from[0]) setShare(from[1] + (from[0] - e.clientX) / innerWidth * 100);
+  });
+  grip.addEventListener('lostpointercapture', e => {
+    if (from && e.clientX !== from[0]) setShare(measured(), true);   // what the window really allowed
+    from = null;
+    root.classList.remove('sizing');
+  });
+  grip.addEventListener('dblclick', () => setShare(NaN, true));
+  grip.addEventListener('keydown', e => {
+    const step = { ArrowLeft: 4, ArrowRight: -4 }[e.key];
+    if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    setShare((share || measured()) + step, true);
+  });
+
+  const wide = document.createElement('button');
+  wide.type = 'button';
+  wide.className = 'detail-wide';
+  const syncWide = () => {
+    const on = root.classList.contains('read-wide');
+    wide.textContent = on ? 'Show the map' : 'Expand';
+    wide.title = on ? 'Back to the project beside the map' : 'Read this project over the whole window';
+  };
+  syncWide();
+  wide.addEventListener('click', () => { root.classList.toggle('read-wide'); syncWide(); });
+  document.querySelector('.detail-header .text-size-controls').before(wide);
+
   // ---- full screen keeps the portfolio in view ------------------------------
   // With the reading panel gone, hovering a body that holds a project shows
   // a small card beside the pointer: its figure, title and one line. Only a

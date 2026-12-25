@@ -300,6 +300,10 @@
     const target = mesh.getWorldPosition(V());
     const r = radiusOf(mesh);
     let dist = Math.max(r * 2.2, r / Math.tan((camera.fov * Math.PI / 360)) / FILL);
+    // beside a wide reading panel the free part of the map can be narrower
+    // than tall: keep the body whole, with air on both sides
+    const free = Math.max(300, canvas.clientWidth - coveredWidth());
+    dist *= Math.max(1, FILL * canvas.clientHeight / (0.62 * free));
     // The Lunar Foundation Model is about the Moon; LRO is how it is pinned to
     // the map. Framed to fill, the orbiter is a speck against black — pull
     // back far enough that the Moon it orbits is in the shot with it.

@@ -64,11 +64,13 @@ html:not(.mobile-device) .pub-desc {
   gap: 30px; align-items: start;
 }
 .detail-facts { position: sticky; top: 12px; }
-/* main.css floats this figure left of the text; here it heads the fact column */
+/* main.css floats this figure left of the text; here it opens the project, as
+   wide as the sheet: the figures and animations carry the argument */
 .detail-image {
-  float: none; max-width: 100%; margin: 0 0 14px;
+  float: none; width: 100%; max-width: 100%; margin: 0 0 24px;
 }
 .detail-image.about-image { max-width: 140px; }
+.detail-image:not(.about-image) img { width: 100%; height: auto; max-height: 58vh; object-fit: contain; }
 .facts { margin: 0 0 14px; font-size: calc(13px * var(--list-font-scale)); }
 .facts dt {
   font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;

@@ -299,6 +299,74 @@ async function dragAndZoomPace(browser) {
   await p.context().close();
 }
 
+// The projects are what the page is for: they get half the window or more, the
+// visitor sets the exact share, and the object stays whole in what is left.
+async function projectsFirst(browser) {
+  const panel = p => p.evaluate(() => document.querySelector('.right').getBoundingClientRect().width / innerWidth);
+  const settle = p => p.waitForTimeout(700);
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+    const p = await open(browser, { viewport: { width, height } });
+    await p.click('.wel-go');
+    await settle(p);
+    assert.ok(await panel(p) >= 0.5, `list takes half of ${width} px: ${await panel(p)}`);
+    await p.click('.pub-card[data-id="swot"]');
+    await detailOpen(p);
+    await p.waitForTimeout(3500);
+    assert.ok(await panel(p) >= 0.5, `project takes half of ${width} px`);
+    const d = await p.evaluate(() => {
+      const b = bodies.Earth, at = b.mesh.getWorldPosition(new THREE.Vector3());
+      const c = document.getElementById('canvas3d'), far = at.distanceTo(camera.position);
+      const r = Math.tan(Math.asin(b.size / far)) / Math.tan(camera.fov * Math.PI / 360) * c.clientHeight / 2;
+      const x = (at.project(camera).x + 1) / 2 * c.clientWidth, free = document.querySelector('.right').getBoundingClientRect().left;
+      return { off: x - free / 2, left: x - r, right: free - x - r };
+    });
+    assert.ok(Math.abs(d.off) < 5, `Earth centred beside the project at ${width} px: off by ${Math.round(d.off)}`);
+    assert.ok(d.left > 40 && d.right > 40, `Earth whole beside the project at ${width} px: ${JSON.stringify(d)}`);
+    const fig = await p.evaluate(() => document.getElementById('detailImg').clientWidth / document.querySelector('.detail-content').clientWidth);
+    assert.ok(fig > 0.6, `figure large at ${width} px: ${fig.toFixed(2)} of the sheet`);
+    await p.context().close();
+  }
+
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await settle(p);
+  const blind = await p.evaluate(() => [...document.querySelectorAll('.pub-card')]
+    .filter(c => !c.querySelector('.pub-desc').offsetHeight).map(c => c.dataset.id));
+  assert.deepStrictEqual(blind, [], 'every project has its summary in the list');
+
+  const before = await panel(p);
+  const grip = async () => { const b = await p.locator('.panel-grip').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  let [x, y] = await grip();
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 144, y, { steps: 6 }); await p.mouse.up();
+  await settle(p);
+  const dragged = await panel(p);
+  assert.ok(Math.abs(before - dragged - 0.1) < 0.02, `the edge follows the pointer: ${before} to ${dragged}`);
+  await p.reload();
+  await settle(p);
+  assert.ok(Math.abs(await panel(p) - dragged) < 0.01, 'the chosen width is remembered');
+  if (await p.locator('.wel-go').isVisible().catch(() => false)) await p.click('.wel-go');
+  await settle(p);
+  await p.focus('.panel-grip');
+  await p.keyboard.press('ArrowLeft');
+  await settle(p);
+  assert.ok(await panel(p) > dragged + 0.01, 'arrow keys widen the panel');
+  [x, y] = await grip();
+  await p.mouse.dblclick(x, y);
+  await settle(p);
+  assert.ok(Math.abs(await panel(p) - before) < 0.01, 'a double click restores the width');
+
+  await p.click('.pub-card[data-id="swot"]');
+  await detailOpen(p);
+  await p.click('.detail-wide');
+  await settle(p);
+  assert.ok(await panel(p) > 0.9, 'the project can take the whole window');
+  await p.click('.detail-wide');
+  await settle(p);
+  assert.ok(Math.abs(await panel(p) - before) < 0.01, 'and give it back');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -312,6 +380,7 @@ async function dragAndZoomPace(browser) {
     'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'drag and zoom pace': () => dragAndZoomPace(browser),
+    'projects first': () => projectsFirst(browser),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;
