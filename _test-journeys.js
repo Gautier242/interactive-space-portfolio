@@ -45,6 +45,19 @@ async function visit(browser, opts, mobile) {
   const a0 = await angle();
   await p.waitForFunction(a => bodies.Earth.angle !== a, a0, { timeout: 10000 });
 
+  // calm, and by the clock: same pace on a 60 Hz and a 120 Hz screen
+  const pace = await p.evaluate(async () => {
+    const run = ms => new Promise(r => { const t = performance.now(), a = bodies.Earth.angle; setTimeout(() => r((bodies.Earth.angle - a) / (performance.now() - t) * 1000), ms); });
+    const normal = await run(1500);
+    const raf = window.requestAnimationFrame;            // half the frames
+    window.requestAnimationFrame = f => raf(() => raf(f));
+    const half = await run(1500);
+    window.requestAnimationFrame = raf;
+    return { normal, half };
+  });
+  assert.ok(pace.normal > 0.02 && pace.normal < 0.06, 'a year lasts two to five minutes: ' + JSON.stringify(pace));
+  assert.ok(Math.abs(pace.half / pace.normal - 1) < 0.25, 'same pace at half the frame rate: ' + JSON.stringify(pace));
+
   // open a project, then come back to the list
   await p.locator('.pub-card[data-id="swot"] .pub-title').click();
   await detailOpen(p);

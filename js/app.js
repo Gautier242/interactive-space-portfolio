@@ -1874,11 +1874,16 @@ function animate() {
   lastFrameT = tNow;
   PlanetsReal.update(tNow);
   const simPlaying = isAnimating && !pausedPlanets;
+  // Motion follows the clock, not the frame count (a 120 Hz screen used to run
+  // twice as fast). In 60ths of a second; space moves at an eighth of the old
+  // pace, so 1x gives a year of about three minutes.
+  const frames = dtFrame * 60;
+  const step = animationSpeed * frames * 0.12;
   // Living sun: advance activity at the sim rate, and spin the sun at its
   // mapped real rotation rate so surface flares co-rotate.
   SunActivity.update(dtFrame * animationSpeed * 2.0, simPlaying);
   if (simPlaying) {
-    sun.rotation.y += (sun.userData.spinSpeed || 0.0027) * animationSpeed;
+    sun.rotation.y += (sun.userData.spinSpeed || 0.0027) * step;
   }
   
   if (moonSurfaceActive) {
@@ -1923,7 +1928,7 @@ if ((roverPOVMode || viperManualControl) && moonViper) {
 
 // VIPER rover - automatic control only if NOT in POV mode
 if (!viperManualControl && !roverPOVMode) {
-        moonViperAngle += 0.001 * animationSpeed;
+        moonViperAngle += 0.001 * animationSpeed * frames;
         const roverRadius = 12;
         moonViper.position.x = Math.cos(moonViperAngle) * roverRadius;
         moonViper.position.z = Math.sin(moonViperAngle) * roverRadius;
@@ -2018,7 +2023,7 @@ if (!viperManualControl && !roverPOVMode) {
       }
       
       // Starship slow takeoff and landing
-      starshipVerticalPos += 0.015 * animationSpeed * starshipDirection;
+      starshipVerticalPos += 0.015 * animationSpeed * frames * starshipDirection;
       if (starshipVerticalPos > 15) {
         starshipDirection = -1;
       } else if (starshipVerticalPos < 0) {
@@ -2028,7 +2033,7 @@ if (!viperManualControl && !roverPOVMode) {
       moonStarship.position.y = (moonStarship.userData.baseY || 0) + starshipVerticalPos;
 
       // LRO flying overhead in circular orbit
-      moonLROAngle += 0.008 * animationSpeed;
+      moonLROAngle += 0.008 * animationSpeed * frames;
       const lroRadius = 35;
       const lroHeight = 20;
       moonLRO.position.x = Math.cos(moonLROAngle) * lroRadius;
@@ -2042,7 +2047,7 @@ if (!viperManualControl && !roverPOVMode) {
       );
       moonLRO.lookAt(lookAhead);
       
-      moonEarth.rotation.y += 0.001;
+      moonEarth.rotation.y += 0.001 * frames;
     }
     moonRenderer.render(moonScene, moonCamera);
     return;
@@ -2070,7 +2075,7 @@ if (!viperManualControl && !roverPOVMode) {
 
     Object.entries(bodies).forEach(([name, b]) => {
       if (b.orbit > 0) {
-        b.angle += b.speed * animationSpeed;
+        b.angle += b.speed * step;
         
         if (b.isMoon && b.parent) {
           const parentBody = bodies[b.parent];
@@ -2088,7 +2093,7 @@ if (!viperManualControl && !roverPOVMode) {
               b.mesh.position.x += Math.cos(orbitSpeed) * orbitRadius;
               b.mesh.position.z += Math.sin(orbitSpeed) * orbitRadius;
               
-              b.mesh.rotation.y += 0.001;
+              b.mesh.rotation.y += 0.001 * frames;
               
             } else if (b.onSurface) {
               const parentRadius = parentBody.mesh.geometry && parentBody.mesh.geometry.parameters 
@@ -2154,7 +2159,7 @@ if (!viperManualControl && !roverPOVMode) {
           spinNode.rotation.y = Math.atan2(dx, dz);
         } else {
           // real, perceptually-mapped rotation rate (signed for retrograde)
-          spinNode.rotation.y += (b.mesh.userData.spinSpeed || 0.01) * animationSpeed;
+          spinNode.rotation.y += (b.mesh.userData.spinSpeed || 0.01) * step;
         }
       }
     });
