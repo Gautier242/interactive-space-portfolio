@@ -58,8 +58,46 @@
     e.preventDefault();
     e.stopPropagation();          // suppress app.js's own wheel handler
 
-    zoomBy(e.deltaY > 0 ? 1.18 : 0.84);
+    // In proportion to the gesture: a mouse sends one event of 100-120 px per
+    // notch (x1.18), a trackpad sends dozens of 2-10 px ones. A pinch arrives
+    // as ctrl + wheel with much smaller numbers.
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    const k = e.ctrlKey ? 0.01 : 0.0016;
+    zoomBy(Math.exp(Math.max(-0.2, Math.min(0.2, px * k))));
   }, { capture: true, passive: false });
+
+  // ---- how far away is what we are looking at? ---------------------------
+  // The body that looks biggest among those in front of the camera sets the
+  // depth of the view. Pan, orbit and free zoom all work at that depth, so a
+  // drag carries the picture with the pointer whether it shows the ISS or the
+  // whole system. Held for the length of a drag, or the pace would jump when
+  // another body becomes the biggest.
+  let held = null;
+  function viewDistance() {
+    if (held) return held.d;
+    camera.getWorldDirection(_b);
+    let best = 0, d = Math.max(6, camera.position.length() * 0.35), r = 0;
+    const weigh = (mesh, size) => {
+      const v = mesh.getWorldPosition(_c).sub(camera.position);
+      const ahead = v.dot(_b), look = size / v.length();
+      if (ahead > 0.7 * v.length() && look > best) { best = look; d = ahead; r = size; }
+    };
+    for (const n in bodies) if (bodies[n].mesh) weigh(bodies[n].mesh, bodies[n].size || radiusOf(bodies[n].mesh));
+    if (typeof sun !== 'undefined') weigh(sun, radiusOf(sun));
+    viewDistance.size = r;
+    return d;
+  }
+  canvas.addEventListener('pointerdown', () => { held = null; held = { d: viewDistance() }; }, true);
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { held = null; }, true));
+
+  // Slide the view by dx, dy screen pixels.
+  function pan(dx, dy) {
+    const unit = 2 * viewDistance() * Math.tan(camera.fov * Math.PI / 360) / canvas.clientHeight;
+    camera.updateMatrixWorld();
+    camera.position
+      .addScaledVector(_a.setFromMatrixColumn(camera.matrixWorld, 0), -dx * unit)
+      .addScaledVector(_a.setFromMatrixColumn(camera.matrixWorld, 1), dy * unit);
+  }
 
   // One zoom for every input. The wheel used to own this maths inline; touch
   // then grew a second, wrong copy in app.js that pivoted on
@@ -86,9 +124,10 @@
       // spacecraft, far enough not to clip through it.
       minDist = Math.max(radiusOf(follow.mesh) * 1.6, 0.6);
     } else {
+      const d = viewDistance();
       camera.getWorldDirection(_b);
-      pivot = _a.copy(camera.position).add(_b.multiplyScalar(camera.position.length() * 0.35));
-      minDist = 6;
+      pivot = _a.copy(camera.position).add(_b.multiplyScalar(d));
+      minDist = Math.max(viewDistance.size * 1.6, 0.6);
     }
     _c.subVectors(camera.position, pivot);
     let len = _c.length() * step;
@@ -541,6 +580,8 @@
   window.__cam = {
     flyTo,
     zoomBy,
+    pan,
+    viewDistance,
     clear() { follow = null; setKey(false); },
     get keyLight() { return keyLight; },
     get following() { return follow && follow.name; },

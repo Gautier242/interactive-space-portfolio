@@ -253,6 +253,52 @@ async function nothingInFrontOfTheCraft(browser) {
   await p.context().close();
 }
 
+// Dragging carries what is on screen at the pace of the pointer, near or far,
+// and a trackpad's stream of small wheel events is not a stream of full notches.
+async function dragAndZoomPace(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const at = name => p.evaluate(n => {
+    camera.updateMatrixWorld();
+    const v = (n === 'Sun' ? sun : bodies[n].mesh).getWorldPosition(new THREE.Vector3());
+    const far = camera.position.distanceTo(v); v.project(camera);
+    const c = document.getElementById('leftPanel');
+    return { x: (v.x + 1) / 2 * c.clientWidth, y: (1 - v.y) / 2 * c.clientHeight, far };
+  }, name);
+  const drag = async (dx, dy) => {
+    await p.mouse.move(200, 600); await p.mouse.down();
+    await p.mouse.move(200 + dx, 600 + dy, { steps: 12 }); await p.mouse.up();
+    await p.waitForTimeout(150);
+  };
+  const moved = async (name, dx, dy) => {
+    const a = await at(name); await drag(dx, dy); const b = await at(name);
+    assert.ok(Math.abs(b.x - a.x - dx) < 25 && Math.abs(b.y - a.y - dy) < 25,
+      `${name} follows a drag of ${dx},${dy}: moved ${Math.round(b.x - a.x)},${Math.round(b.y - a.y)}`);
+  };
+  await p.evaluate(() => zoomToBody('Earth'));
+  await p.waitForTimeout(1500);
+  await moved('Earth', 90, 40);
+  await p.evaluate(() => { __cam.clear(); camera.position.set(250, 200, 250); camera.lookAt(0, 0, 0); });
+  await p.waitForTimeout(100);
+  await moved('Sun', 90, 40);
+
+  await p.evaluate(() => zoomToBody('Earth'));
+  await p.waitForTimeout(1500);
+  await p.mouse.move(200, 600);
+  const near = (await at('Earth')).far;
+  for (let i = 0; i < 20; i++) await p.mouse.wheel(0, 4);
+  await p.waitForTimeout(200);
+  const slow = (await at('Earth')).far / near;
+  assert.ok(slow > 1.02 && slow < 1.3, 'a short trackpad swipe zooms a little: x' + slow.toFixed(2));
+  await p.mouse.wheel(0, 100);
+  await p.waitForTimeout(200);
+  const notch = (await at('Earth')).far / near / slow;
+  assert.ok(notch > 1.1 && notch < 1.25, 'one mouse notch: x' + notch.toFixed(2));
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -265,6 +311,7 @@ async function nothingInFrontOfTheCraft(browser) {
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
     'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
+    'drag and zoom pace': () => dragAndZoomPace(browser),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;

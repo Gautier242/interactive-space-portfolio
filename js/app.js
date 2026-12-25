@@ -697,7 +697,8 @@ function getCurrentViewTarget() {
   // Calculate where the camera is currently looking
   const direction = new THREE.Vector3();
   camera.getWorldDirection(direction);
-  const distance = 100; // Look ahead distance
+  // camera.js knows how far the thing on screen is; 100 until it has loaded
+  const distance = window.__cam ? window.__cam.viewDistance() : 100;
   return camera.position.clone().add(direction.multiplyScalar(distance));
 }
 
@@ -927,20 +928,7 @@ if (isMobileDevice && canvas) {
           return;
         }
         
-        const dx = (touch.clientX - lastTouchX) * 0.5;
-        const dy = (touch.clientY - lastTouchY) * 0.5;
-        
-        const right = new THREE.Vector3();
-        const up = new THREE.Vector3();
-        camera.getWorldDirection(right);
-        right.cross(camera.up).normalize();
-        up.copy(camera.up).normalize();
-        
-        right.multiplyScalar(-dx);
-        up.multiplyScalar(dy);
-        
-        camera.position.add(right);
-        camera.position.add(up);
+        window.__cam.pan(touch.clientX - lastTouchX, touch.clientY - lastTouchY);
         cameraFollowTarget = null;
         
         lastTouchX = touch.clientX;
@@ -2115,20 +2103,7 @@ document.addEventListener('mousemove', e => {
   
   // Original solar system controls
   if (panMode || e.shiftKey) {
-    const panSpeed = 0.5;
-    const right = new THREE.Vector3();
-    const up = new THREE.Vector3();
-    
-    camera.getWorldDirection(right);
-    right.cross(camera.up).normalize();
-    up.copy(camera.up).normalize();
-    
-    right.multiplyScalar(-dx * panSpeed);
-    up.multiplyScalar(dy * panSpeed);
-    
-    camera.position.add(right);
-    camera.position.add(up);
-    
+    window.__cam.pan(dx, dy);
     cameraFollowTarget = null;
     
   } else {
