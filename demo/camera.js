@@ -61,7 +61,13 @@
     // In proportion to the gesture: a mouse sends one event of 100-120 px per
     // notch (x1.18), a trackpad sends dozens of 2-10 px ones. A pinch arrives
     // as ctrl + wheel with much smaller numbers.
-    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    if (e.metaKey || ctrlHeld) {  // Cmd, or Ctrl on Windows and Linux: slide
+      follow = null; flying = null;
+      pan(-e.deltaX * unit, -e.deltaY * unit);
+      return;
+    }
+    const px = e.deltaY * unit;
     const k = e.ctrlKey ? 0.01 : 0.0016;
     zoomBy(Math.exp(Math.max(-0.2, Math.min(0.2, px * k))));
   }, { capture: true, passive: false });
@@ -98,6 +104,67 @@
       .addScaledVector(_a.setFromMatrixColumn(camera.matrixWorld, 0), -dx * unit)
       .addScaledVector(_a.setFromMatrixColumn(camera.matrixWorld, 1), dy * unit);
   }
+
+  // ---- keyboard ----------------------------------------------------------
+  // Arrows slide the view, + and - zoom, while the map is what the visitor is
+  // using: not in the text of a project, a field, a drag handle or on the Moon,
+  // where the arrows drive the rover.
+  const SLIDE = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  const ZOOM = { '+': 1, '=': 1, '-': -1, '_': -1 };
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const down = new Set();
+  let ctrlHeld = false;   // a real Ctrl key: a pinch also says ctrlKey, with no key pressed
+  let inText = false;
+  let last = 0;
+  window.addEventListener('pointerdown', e => { inText = !!e.target.closest('.right'); }, true);
+
+  const mapHasKeys = () => {
+    const el = document.activeElement;
+    return !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive)
+      && !inText && !document.querySelector('.wel-backdrop')
+      && !(document.documentElement.classList.contains('read-wide') && document.querySelector('.detail-view.active'))
+      && !(el && el.closest('input, select, textarea, .right, .panel-grip, .bar-grip'));
+  };
+  function slide(now) {
+    if (!down.size) return;
+    const step = Math.min(50, now - last) * 0.5;      // 500 px per second
+    last = now;
+    let x = 0, y = 0;
+    for (const k of down) { x += SLIDE[k][0]; y += SLIDE[k][1]; }
+    pan(x * step, y * step);
+    requestAnimationFrame(slide);
+  }
+  function releaseKeys() {
+    if (down.size) held = null;
+    down.clear();
+    ctrlHeld = false;
+    stopZoom();
+  }
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Control' && !MAC) ctrlHeld = true;
+    if (e.metaKey || e.ctrlKey || e.altKey || !mapHasKeys()) return;
+    if (SLIDE[e.key]) {
+      e.preventDefault();
+      if (down.has(e.key)) return;
+      follow = null; flying = null;
+      if (!down.size) {
+        held = null; held = { d: viewDistance() };
+        last = performance.now();
+        requestAnimationFrame(slide);
+      }
+      down.add(e.key);
+    } else if (ZOOM[e.key]) {
+      e.preventDefault();
+      startZoom(ZOOM[e.key]);
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'Control') ctrlHeld = false;
+    if (e.key === 'Meta') releaseKeys();   // macOS drops the keyup of keys let go under Cmd
+    if (down.delete(e.key) && !down.size) held = null;
+    if (ZOOM[e.key]) stopZoom();
+  });
+  window.addEventListener('blur', releaseKeys);
 
   // One zoom for every input. The wheel used to own this maths inline; touch
   // then grew a second, wrong copy in app.js that pivoted on

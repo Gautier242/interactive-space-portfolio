@@ -299,6 +299,68 @@ async function dragAndZoomPace(browser) {
   await p.context().close();
 }
 
+// The keyboard moves the view as the mouse does, without stealing keys from the
+// text of a project, and Cmd (Ctrl elsewhere) turns two-finger scroll into a slide.
+async function keyboard(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.waitForTimeout(1500);
+  const pose = () => p.evaluate(() => camera.position.toArray());
+  const gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const at = () => p.evaluate(() => {
+    camera.updateMatrixWorld();
+    const v = bodies.Earth.mesh.getWorldPosition(new THREE.Vector3());
+    const far = camera.position.distanceTo(v); v.project(camera);
+    return { x: (v.x + 1) / 2 * innerWidth, far };
+  });
+  const hold = async (key, ms = 400) => { await p.keyboard.down(key); await p.waitForTimeout(ms); await p.keyboard.up(key); await p.waitForTimeout(100); };
+  const earth = async () => { await p.evaluate(() => { pausedPlanets = true; zoomToBody('Earth'); }); await p.waitForTimeout(1800); };
+  await p.mouse.move(200, 600);
+
+  await earth();
+  let a = await at(); await hold('ArrowRight'); let b = await at();
+  assert.ok(b.x < a.x - 60, `right arrow slides the view: Earth went ${Math.round(b.x - a.x)} px`);
+  await hold('ArrowLeft'); const c = await at();
+  assert.ok(c.x > b.x + 60, 'left arrow slides it back');
+
+  await earth();
+  a = await at(); await hold('+', 200); b = await at();
+  assert.ok(b.far < a.far * 0.95, 'plus moves closer');
+  await hold('-', 400); assert.ok((await at()).far > b.far * 1.05, 'minus moves away');
+
+  await earth();
+  a = await at(); await p.click('#btnZoomIn'); b = await at();
+  assert.ok(b.far < a.far && Math.abs(b.x - a.x) < 5, 'the + button closes in on the body in view');
+
+  await earth();
+  a = await at(); await p.mouse.move(200, 600);
+  await p.keyboard.down('Meta'); await p.mouse.wheel(120, 0); await p.keyboard.up('Meta');
+  await p.waitForTimeout(150); b = await at();
+  assert.ok(b.x < a.x - 60 && Math.abs(b.far / a.far - 1) < 0.1, 'Cmd + scroll slides, no zoom');
+  await earth();
+  a = await at();
+  await p.evaluate(() => document.querySelector('#leftPanel canvas').dispatchEvent(
+    new WheelEvent('wheel', { deltaY: 15, ctrlKey: true, bubbles: true, cancelable: true })));
+  await p.waitForTimeout(100);
+  assert.ok((await at()).far > a.far * 1.08, 'a pinch still zooms');
+
+  // macOS never sends the keyup of a key released while Cmd is down
+  await p.keyboard.down('ArrowRight'); await p.waitForTimeout(100);
+  await p.evaluate(() => dispatchEvent(new Event('blur')));
+  await p.waitForTimeout(100);
+  a = await pose(); await p.waitForTimeout(400);
+  assert.ok(gap(a, await pose()) < 0.01, 'nothing drifts after the window loses focus');
+  await p.keyboard.up('ArrowRight');
+
+  await p.click('.pub-card[data-id="isu"]'); await detailOpen(p); await p.waitForTimeout(2500);
+  await p.click('.detail-view p');
+  a = await pose(); await hold('ArrowDown'); await hold('+', 150);
+  assert.ok(gap(a, await pose()) < 0.01, 'keys belong to the text once it is clicked');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 // The projects are what the page is for: they get half the window or more, the
 // visitor sets the exact share, and the object stays whole in what is left.
 // Every visible text of the list and of a project, by day and by night. The
@@ -546,6 +608,7 @@ async function movableBar(browser) {
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),
+    'keyboard': () => keyboard(browser),
     'speed menu': () => speedMenu(browser),
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),

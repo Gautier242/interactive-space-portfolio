@@ -2643,17 +2643,7 @@ function performZoom(direction) {
       moonCamera.position.normalize().multiplyScalar(150);
     }
   } else {
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    const distance = camera.position.length();
-    const currentTarget = camera.position.clone().add(dir.multiplyScalar(distance * 0.3));
-    const offset = new THREE.Vector3().subVectors(camera.position, currentTarget);
-    offset.multiplyScalar(direction > 0 ? 0.85 : 1.15);
-    const len = offset.length();
-    if (len < 10) offset.normalize().multiplyScalar(10);
-    if (len > 1200) offset.normalize().multiplyScalar(1200);
-    camera.position.copy(currentTarget).add(offset);
-    camera.lookAt(currentTarget);
+    __cam.zoomBy(direction > 0 ? 0.94 : 1 / 0.94);   // same zoom as the wheel
   }
 }
 
