@@ -2197,11 +2197,8 @@ raycaster.params.Points.threshold = 0.5;
 const mouse = new THREE.Vector2();
 
 canvas.addEventListener('click', e => {
-  // Mobile: Don't trigger click if we were rotating/panning
-  if (isMobileDevice && isTouchInteracting) {
-    isTouchInteracting = false;
-    return;
-  }
+  // Mobile: the touchend handler above has already dealt with the tap
+  if (isMobileDevice) return;
   if (isDragging) return;
   
   const rect = canvas.getBoundingClientRect();
