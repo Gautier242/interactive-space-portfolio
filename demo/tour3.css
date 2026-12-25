@@ -124,6 +124,9 @@
   transition: opacity .35s ease, transform .35s ease;
 }
 .rov-hint.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+@media (min-width: 769px) {            /* beside the mission readout, not under it */
+  .rov-hint, .rov-hint.on { left: 12px; transform: none; }
+}
 .rov-hint b {
   font: 700 12px/1 Inter, system-ui, sans-serif; letter-spacing: .01em; color: #ffd88f;
 }

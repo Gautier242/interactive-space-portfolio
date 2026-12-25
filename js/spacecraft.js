@@ -354,84 +354,111 @@
   }
 
   // ============================================================================
-  // VIPER — MLI chassis, mast with stereo cams, grouser wheels, headlights
+  // VIPER — solar panels on three sides, camera mast, dish, grouser wheels
   // ============================================================================
   function buildViper() {
-    var g = new THREE.Group();
-    var mli = matMLI();
-    var dark = matDark();
-    var steel = matSteel();
+    var g = new THREE.Group(), i;
+    var white = new THREE.MeshStandardMaterial({ color: 0xdcdad4, metalness: 0.05, roughness: 0.6 });
+    var frame = new THREE.MeshStandardMaterial({ color: 0xaeb2b8, metalness: 0.8, roughness: 0.42 });
+    var dark = new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.4, roughness: 0.6 });
+    var foil = matMLI();
+    foil.bumpMap = mliTexture(); foil.bumpScale = 0.02;
+    var glass = new THREE.MeshStandardMaterial({ color: 0x05070a, metalness: 0.2, roughness: 0.08 });
+    var lamp = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2dc, emissiveIntensity: 1.6 });
+    var cells = new THREE.MeshStandardMaterial({ map: viperCellTexture(), metalness: 0.15, roughness: 0.22 });
 
-    // chassis: tall boxy body
-    var body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.9), mli);
-    body.position.y = 1.05;
-    g.add(body);
-    // radiator top deck
-    var deck = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 1.8), matWhite());
-    deck.position.y = 1.63;
-    g.add(deck);
-    // side solar panels (VIPER carries vertical panels for polar sun angles)
-    [1, -1].forEach(function (dir) {
-      var sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.9, 1.7), matSolar());
-      sp.position.set(dir * 0.78, 1.1, 0);
-      g.add(sp);
-    });
-    // mast with stereo cameras + lights
-    var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.0, 8), steel);
-    mast.position.set(0.25, 2.15, 0.55);
-    g.add(mast);
-    var head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.18), dark);
-    head.position.set(0.25, 2.7, 0.55);
-    g.add(head);
-    [0.12, -0.12].forEach(function (dx) {
-      var eye = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 10), steel);
-      eye.rotation.x = Math.PI / 2;
-      eye.position.set(0.25 + dx, 2.7, 0.66);
-      g.add(eye);
-    });
-    // headlights
-    [0.45, -0.45].forEach(function (dx) {
-      var hl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.1, 0.03),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2cc, emissiveIntensity: 0.9 })
-      );
-      hl.position.set(dx, 1.28, 0.97);
-      g.add(hl);
+    function put(geo, mat, x, y, z, rx, ry, rz) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      g.add(m);
+      return m;
+    }
+    function box(w, h, d) { return new THREE.BoxGeometry(w, h, d); }
+    function rod(r, l, seg) { return new THREE.CylinderGeometry(r, r, l, seg || 12); }
+
+    // chassis: foil belly, white upper body, radiator deck
+    put(box(1.3, 0.34, 1.7), foil, 0, 0.72, 0);
+    put(box(1.34, 0.78, 1.76), white, 0, 1.24, 0);
+    put(box(1.46, 0.05, 1.86), frame, 0, 1.655, 0);
+    put(box(1.32, 0.03, 1.1), white, 0, 1.69, -0.3);
+    for (i = 0; i < 7; i++) put(box(1.28, 0.02, 0.018), frame, 0, 1.712, -0.78 + i * 0.16);
+    put(box(0.4, 0.14, 0.3), foil, -0.4, 1.76, 0.5);
+    put(box(0.26, 0.1, 0.22), white, 0.02, 1.74, 0.62);
+
+    // solar panels on the left, right and rear, tipped up toward a polar Sun
+    function panel(w, x, z, ry) {
+      var p = new THREE.Group();
+      var plate = new THREE.Mesh(box(w, 0.92, 0.03), frame);
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.07, 0.85), cells);
+      face.position.z = 0.017;
+      p.add(plate, face);
+      p.position.set(x, 1.2, z);
+      p.rotation.order = 'YXZ';
+      p.rotation.set(-0.12, ry, 0);
+      g.add(p);
+    }
+    panel(1.72, 0.76, 0, Math.PI / 2);
+    panel(1.72, -0.76, 0, -Math.PI / 2);
+    panel(1.36, 0, -0.97, Math.PI);
+
+    // front: hazard cameras, instrument bay, headlights
+    put(box(0.9, 0.34, 0.05), dark, 0, 1.16, 0.9);
+    [0.5, -0.5].forEach(function (x) {
+      put(rod(0.075, 0.07, 20), frame, x, 1.42, 0.92, Math.PI / 2);
+      put(rod(0.06, 0.02, 20), lamp, x, 1.42, 0.965, Math.PI / 2);
+      put(rod(0.035, 0.06), glass, x * 0.6, 1.42, 0.92, Math.PI / 2);
     });
 
-    // wheels with grousers
-    var wheelPos = [[-0.85, 0.45, 0.72], [-0.85, 0.45, -0.72], [0.85, 0.45, 0.72], [0.85, 0.45, -0.72]];
+    // mast: stereo cameras between two lamps
+    put(rod(0.075, 0.12, 16), frame, 0.3, 1.74, 0.6);
+    put(rod(0.038, 0.95, 16), white, 0.3, 2.2, 0.6);
+    put(rod(0.06, 0.1, 16), frame, 0.3, 2.66, 0.6);
+    put(box(0.56, 0.15, 0.17), white, 0.3, 2.78, 0.6);
+    put(box(0.5, 0.11, 0.02), dark, 0.3, 2.78, 0.69);
+    [0.09, -0.09].forEach(function (x) { put(rod(0.038, 0.05, 20), glass, 0.3 + x, 2.78, 0.705, Math.PI / 2); });
+    [0.2, -0.2].forEach(function (x) { put(rod(0.032, 0.03, 20), lamp, 0.3 + x, 2.78, 0.705, Math.PI / 2); });
+    var cable = new THREE.CatmullRomCurve3([[0.34, 1.7, 0.52], [0.36, 1.95, 0.54], [0.345, 2.35, 0.56], [0.33, 2.7, 0.55]]
+      .map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+    put(new THREE.TubeGeometry(cable, 16, 0.011, 6), dark, 0, 0, 0);
+
+    // steerable dish and whip antenna
+    put(rod(0.03, 0.42), frame, -0.42, 1.88, -0.55);
+    put(rod(0.055, 0.1, 16), dark, -0.42, 2.1, -0.55, Math.PI / 2);
+    var dish = put(new THREE.SphereGeometry(0.3, 32, 10, 0, Math.PI * 2, 0, 0.75),
+      new THREE.MeshStandardMaterial({ color: 0xe4e2dc, metalness: 0.05, roughness: 0.55, side: THREE.DoubleSide }), -0.42, 2.4, -0.4);
+    dish.rotation.x = Math.PI + 0.75;
+    put(rod(0.009, 0.62, 6), frame, 0.6, 1.98, -0.75);
+
+    // wheels: open hub, spokes, thin rim, grousers. Suspension arm on each.
+    var rim = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 40, 1, true);
+    var rimMat = new THREE.MeshStandardMaterial({ color: 0x8d9095, metalness: 0.75, roughness: 0.5, side: THREE.DoubleSide });
+    var lip = new THREE.TorusGeometry(0.42, 0.014, 6, 40), blade = box(0.045, 0.33, 0.014), spoke = box(0.39, 0.05, 0.022);
+    var N = 24, mx = new THREE.Matrix4(), ro = new THREE.Matrix4();
     g.userData.wheels = [];
-    wheelPos.forEach(function (wp) {
-      var wheel = new THREE.Group();
-      // inner spin group: rotates about the cylinder axis so wheels can roll
-      var spin = new THREE.Group();
-      var tire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.34, 18), dark);
-      spin.add(tire);
-      for (var i = 0; i < 12; i++) {
-        var a = (i / 12) * Math.PI * 2;
-        var grouser = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.04), steel);
-        grouser.position.set(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45);
-        grouser.rotation.y = -a;
-        grouser.rotation.z = Math.PI / 2;
-        spin.add(grouser);
-      }
+    [[-0.85, 0.45, 0.72], [-0.85, 0.45, -0.72], [0.85, 0.45, 0.72], [0.85, 0.45, -0.72]].forEach(function (wp) {
+      var wheel = new THREE.Group(), spin = new THREE.Group(), n;
+      spin.add(new THREE.Mesh(rim, rimMat), new THREE.Mesh(rod(0.1, 0.3, 20), frame));
+      [0.16, -0.16].forEach(function (y) {
+        var l = new THREE.Mesh(lip, frame); l.rotation.x = Math.PI / 2; l.position.y = y; spin.add(l);
+      });
+      var blades = new THREE.InstancedMesh(blade, rimMat, N), spokes = new THREE.InstancedMesh(spoke, frame, 16);
+      for (n = 0; n < N; n++) blades.setMatrixAt(n, mx.makeRotationY(n / N * Math.PI * 2).multiply(ro.makeTranslation(0.435, 0, 0)));
+      for (n = 0; n < 16; n++) spokes.setMatrixAt(n, mx.makeRotationY((n % 8) / 8 * Math.PI * 2).multiply(ro.makeTranslation(0.22, n < 8 ? 0.11 : -0.11, 0)));
+      spin.add(blades, spokes);
       wheel.add(spin);
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(wp[0], wp[1], wp[2]);
       g.add(wheel);
       g.userData.wheels.push(spin);
-      // suspension arm
-      var arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.08), steel);
-      arm.position.set(wp[0] * 0.75, 0.75, wp[2]);
-      arm.rotation.z = wp[0] > 0 ? -0.5 : 0.5;
-      g.add(arm);
+      var s = wp[0] > 0 ? 1 : -1, end = wp[2] > 0 ? 1 : -1;
+      put(rod(0.055, 0.34, 14), dark, s * 0.6, 0.45, wp[2], 0, 0, Math.PI / 2);
+      put(box(0.07, 0.09, 0.62), frame, s * 0.6, 0.6, wp[2] - end * 0.22, end * 0.5);
     });
 
     // Built with its front (mast cameras, headlights) on +z, but the rover
-    // drives along -z (moon-mission.js stepRover), so it drove backwards and
-    // the chase camera looked at its face. Turn the whole body round; the
-    // wheel spin then also matches the direction of travel.
+    // drives along -z (moon-mission.js stepRover). Turn the whole body round;
+    // the wheel spin then also matches the direction of travel.
     var body180 = new THREE.Group();
     while (g.children.length) body180.add(g.children[0]);
     body180.rotation.y = Math.PI;
@@ -439,6 +466,26 @@
 
     g.scale.set(0.36, 0.36, 0.36);
     return g;
+  }
+
+  // dark cells with clipped corners, fine silver busbars
+  function viperCellTexture() {
+    if (texCache.cells) return texCache.cells;
+    var cv = document.createElement('canvas'), c = cv.getContext('2d'), P = 64, x, y;
+    cv.width = 768; cv.height = 384;
+    c.fillStyle = '#b9bec6'; c.fillRect(0, 0, 768, 384);
+    for (y = 0; y < 384; y += P) for (x = 0; x < 768; x += P) {
+      var t = Math.random() * 10;
+      c.fillStyle = 'rgb(' + Math.round(9 + t * 0.5) + ',' + Math.round(12 + t * 0.7) + ',' + Math.round(27 + t * 1.3) + ')';
+      c.beginPath();
+      [[9, 2], [55, 2], [62, 9], [62, 55], [55, 62], [9, 62], [2, 55], [2, 9]].forEach(function (p, k) { c[k ? 'lineTo' : 'moveTo'](x + p[0], y + p[1]); });
+      c.fill();
+      c.fillStyle = 'rgba(190,200,215,0.55)';
+      c.fillRect(x + 21, y + 2, 1.5, 60); c.fillRect(x + 42, y + 2, 1.5, 60);
+    }
+    texCache.cells = new THREE.CanvasTexture(cv);
+    texCache.cells.anisotropy = 8;
+    return texCache.cells;
   }
 
   // ============================================================================

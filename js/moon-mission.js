@@ -1,7 +1,7 @@
 // ============================================================================
 // FIRST LIGHT — MISSION: VIPER
-// Lunar terrain heightfield with carved craters, regolith albedo + wheel-track
-// canvas, dust particles, velocity-based driving physics, and the mission HUD
+// Lunar terrain heightfield with carved craters, baked regolith relief, stones,
+// polar mountains, low-Sun lighting, wheel prints, ballistic dust, velocity-based driving physics, and the mission HUD
 // (intro card, instrument readouts, exit control). All procedural.
 // Exposes window.MoonMission.
 // ============================================================================
@@ -67,8 +67,9 @@
     // craters: smooth bowl + raised rim
     for (var i = 0; i < CRATERS.length; i++) {
       var c = CRATERS[i];
-      var d = Math.hypot(x - c.x, z - c.z) / c.r;
-      if (d < 1.6) {
+      var dx = x - c.x, dz = z - c.z, reach = c.r * 1.6;
+      if (dx * dx + dz * dz < reach * reach) {
+        var d = Math.sqrt(dx * dx + dz * dz) / c.r;
         if (d < 1.0) {
           var bowl = Math.cos(d * Math.PI) * 0.5 + 0.5;  // 1 center -> 0 rim
           h -= bowl * c.d;
@@ -84,139 +85,390 @@
   }
 
   // --------------------------------------------------------------------------
-  // Terrain mesh + regolith/track canvas texture
+  // Regolith: a small tileable tile of craters and grain, baked once, read at
+  // three scales. R,G = slope, B = height. The low Sun does the rest.
+  // --------------------------------------------------------------------------
+  function bakeDetail(N) {
+    var H = new Float32Array(N * N), i, x, y;
+    function wrapNoise(px, py, period, salt) {
+      var ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
+      var ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      var x0 = ix % period, x1 = (ix + 1) % period, y0 = iy % period + salt, y1 = (iy + 1) % period + salt;
+      var a = hash2(x0, y0), b = hash2(x1, y0), c = hash2(x0, y1), d = hash2(x1, y1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      var v = 0;
+      for (var p = 8, amp = 5; p <= N / 2; p *= 2, amp *= 0.52) v += (wrapNoise(x / N * p, y / N * p, p, p * 31) - 0.5) * amp;
+      H[y * N + x] = v * N / 512;
+    }
+    // many small craters, few large ones
+    for (i = 0; i < 420; i++) {
+      var cx = hash2(i, 901) * N, cy = hash2(i, 1733) * N;
+      var r = Math.min(0.0055 * Math.pow(hash2(i, 2857) + 0.004, -0.62), 0.12) * N;
+      var worn = 0.25 + hash2(i, 3541) * 0.75, R = Math.ceil(r * 1.7);
+      for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
+        var d = Math.hypot(dx, dy) / r;
+        if (d > 1.7) continue;
+        var bowl = d < 1 ? (d * d - 1) * 0.30 : 0;
+        var rim = 0.09 * Math.exp(-Math.pow((d - 1.03) * (d < 1 ? 5 : 2.6), 2));
+        var k = ((Math.floor(cy + dy) + N) % N) * N + (Math.floor(cx + dx) + N) % N;
+        H[k] += (bowl + rim) * r * worn;
+      }
+    }
+    var px8 = new Uint8Array(N * N * 4);
+    function b8(v) { return Math.max(0, Math.min(255, Math.round(127.5 + v * 127.5))); }
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      var o = (y * N + x) * 4;
+      px8[o] = b8((H[y * N + (x + 1) % N] - H[y * N + (x + N - 1) % N]) * 0.5);
+      px8[o + 1] = b8((H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x]) * 0.5);
+      px8[o + 2] = b8(H[y * N + x] / (N * 0.02));
+      px8[o + 3] = 255;
+    }
+    var t = new THREE.DataTexture(px8, N, N, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  var detailTex;
+  // Adds the baked relief to a standard material. `rock` maps it round a stone.
+  function regolith(mat, rock) {
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.uDetail = { value: detailTex };
+      sh.vertexShader = 'varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vP = position;');
+      sh.fragmentShader = 'uniform sampler2D uDetail;\nvarying vec3 vP;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + (rock
+          ? 'vec4 dA = texture2D(uDetail, vP.xy * 0.31 + vP.z * 0.17), dB = texture2D(uDetail, vP.zy * 0.83 + vP.x * 0.29);\n' +
+            'diffuseColor.rgb *= 0.62 + 0.76 * dA.b;'
+          : 'vec2 q = vP.xz;\n' +
+            'vec4 dA = texture2D(uDetail, q / 7.3);\n' +
+            'vec4 dB = texture2D(uDetail, mat2(0.80, 0.60, -0.60, 0.80) * q / 41.0);\n' +
+            'vec4 dC = texture2D(uDetail, mat2(0.28, -0.96, 0.96, 0.28) * q / 233.0);\n' +
+            'vec4 dD = texture2D(uDetail, q / 1.7);\n' +
+            'diffuseColor.rgb *= 0.40 + 0.26 * dD.b + 0.34 * dA.b + 0.30 * dB.b + 0.30 * dC.b;'))
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (rock
+          ? 'normal = normalize(normal + vec3(dA.rg + dB.rg - 1.0, 0.0) * 0.9);'
+          : 'vec2 sl = (dA.rg - 0.5) * 1.1 + (dD.rg - 0.5) * 1.3;\n' +
+            'sl += (dB.rg - 0.5) * mat2(0.80, 0.60, -0.60, 0.80) * 1.5;\n' +
+            'sl += (dC.rg - 0.5) * mat2(0.28, -0.96, 0.96, 0.28) * 1.1;\n' +
+            'normal = normalize(normal - (viewMatrix * vec4(sl.x, 0.0, sl.y, 0.0)).xyz);'));
+    };
+    mat.customProgramCacheKey = function () { return rock ? 'rock' : 'ground'; };
+    return mat;
+  }
+
+  // --------------------------------------------------------------------------
+  // Terrain: fine mesh where the rover drives, then the polar mountains
   // --------------------------------------------------------------------------
   var TERRAIN_SIZE = 500;
-  var trackCanvas, trackCtx, trackTex, trackDirty = false;
+
+  function mountains(x, z) {
+    var r = Math.hypot(x, z);
+    var up = Math.min(1, Math.max(0, (r - 270) / 480));
+    if (!up) return 0;
+    var n = fbm2(x * 0.0042 + 11.3, z * 0.0042 + 57.1);
+    var ridge = 1 - Math.abs(fbm2(x * 0.011 + 3.7, z * 0.011 + 8.8) * 2.13 - 1);
+    return up * up * (3 - 2 * up) * (Math.pow(n, 1.6) * 150 + ridge * ridge * 34 - 22);
+  }
 
   function buildTerrain(moonScene) {
-    var segs = isMobile ? 96 : 144;
-    var geo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segs, segs);
+    detailTex = bakeDetail(isMobile ? 256 : 512);
+    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x4a4844, roughness: 1, metalness: 0 }));
+
+    // vertices are packed toward the landing site, where the camera is low
+    var segs = isMobile ? 160 : 288, half = TERRAIN_SIZE / 2;
+    var geo = new THREE.PlaneGeometry(2, 2, segs, segs);
     geo.rotateX(-Math.PI / 2); // rotate geometry, not mesh: world coords stay simple
-    var pos = geo.attributes.position;
-    var colors = new Float32Array(pos.count * 3);
-    for (var i = 0; i < pos.count; i++) {
-      var x = pos.getX(i), z = pos.getZ(i);
-      var h = heightAt(x, z);
-      pos.setY(i, h);
-      // subtle albedo variation: darker maria patches + slope-independent grain
-      var shade = 0.82 + fbm2(x * 0.03 + 91.2, z * 0.03 + 44.8) * 0.36 - 0.18;
-      shade += (hash2(Math.round(x * 3.7), Math.round(z * 3.7)) - 0.5) * 0.06;
-      colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = shade;
+    var pos = geo.attributes.position, i, x, z;
+    function spread(u) { return half * u * (0.45 + 0.55 * u * u); }
+    for (i = 0; i < pos.count; i++) {
+      x = spread(pos.getX(i)); z = spread(pos.getZ(i));
+      pos.setXYZ(i, x, heightAt(x, z), z);
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-
-    // track canvas: light regolith base, wheel marks drawn darker
-    trackCanvas = document.createElement('canvas');
-    trackCanvas.width = trackCanvas.height = isMobile ? 1024 : 2048;
-    trackCtx = trackCanvas.getContext('2d');
-    trackCtx.fillStyle = '#b8b6b0';
-    trackCtx.fillRect(0, 0, trackCanvas.width, trackCanvas.height);
-    trackTex = new THREE.CanvasTexture(trackCanvas);
-
-    var mat = new THREE.MeshStandardMaterial({
-      map: trackTex,
-      vertexColors: true,
-      roughness: 0.96,
-      metalness: 0.02
-    });
     var terrain = new THREE.Mesh(geo, mat);
-    terrain.receiveShadow = true;
+    terrain.receiveShadow = terrain.castShadow = true;
     moonScene.add(terrain);
+
+    // horizon: starts just under the edge of the mesh above
+    var A = isMobile ? 180 : 360, R = isMobile ? 18 : 34, pts = [], idx = [];
+    for (var k = 0; k <= R; k++) for (var a = 0; a <= A; a++) {
+      var r = 236 * Math.pow(1900 / 236, k / R), th = a / A * Math.PI * 2;
+      x = Math.cos(th) * r; z = Math.sin(th) * r;
+      var inside = Math.max(Math.abs(x), Math.abs(z)) < half;
+      pts.push(x, heightAt(x, z) + mountains(x, z) - (inside ? 1.5 : 0), z);
+      if (k < R && a < A) {
+        var q = k * (A + 1) + a;
+        idx.push(q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1);
+      }
+    }
+    var far = new THREE.BufferGeometry();
+    far.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    far.setIndex(idx);
+    far.computeVertexNormals();
+    moonScene.add(new THREE.Mesh(far, mat));
+
+    scatterStones(moonScene);
+    buildTracks(moonScene);
     return terrain;
   }
 
-  function worldToTrackUV(x, z) {
-    return {
-      u: (x / TERRAIN_SIZE + 0.5) * trackCanvas.width,
-      v: (z / TERRAIN_SIZE + 0.5) * trackCanvas.height
-    };
+  // --------------------------------------------------------------------------
+  // Stones: a rounded lump with a few broken faces, in three shapes
+  // --------------------------------------------------------------------------
+  function stoneGeometry(seed, detail) {
+    var src = new THREE.IcosahedronGeometry(1, detail).attributes.position;
+    var map = {}, pts = [], idx = [], cuts = [], i, v = new THREE.Vector3();
+    for (i = 0; i < 9; i++) {
+      cuts.push(new THREE.Vector3(hash2(seed, i) - 0.5, hash2(seed, i + 40) - 0.5, hash2(seed, i + 80) - 0.5).normalize());
+    }
+    for (i = 0; i < src.count; i++) {
+      v.fromBufferAttribute(src, i).normalize();
+      var key = Math.round(v.x * 1e3) + '|' + Math.round(v.y * 1e3) + '|' + Math.round(v.z * 1e3);
+      if (map[key] === undefined) {
+        map[key] = pts.length / 3;
+        var r = 0.78 + 0.5 * vnoise(v.x * 1.7 + v.z * 0.9 + seed * 7 + 9, v.y * 1.7 - v.z * 1.3 + 9);
+        cuts.forEach(function (c, n) {
+          var d = v.dot(c), lim = 0.60 + 0.22 * hash2(seed, n + 120);
+          if (d * r > lim) r = lim / d;
+        });
+        r += 0.05 * (vnoise(v.x * 7 + v.z * 3 + 40, v.y * 7 - v.z * 4 + 40) - 0.5);
+        pts.push(v.x * r * 1.15, v.y * r * 0.78, v.z * r);
+      }
+      idx.push(map[key]);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
   }
 
-  // two wheel ruts perpendicular to heading
-  function drawTracks(x, z, headingY) {
-    if (!trackCtx) return;
-    var px = Math.cos(headingY), pz = -Math.sin(headingY); // lateral axis
-    var halfGauge = 1.05;
-    var s = trackCanvas.width / TERRAIN_SIZE;
-    trackCtx.fillStyle = 'rgba(84, 82, 78, 0.5)';
-    [1, -1].forEach(function (side) {
-      var uv = worldToTrackUV(x + px * halfGauge * side, z + pz * halfGauge * side);
-      trackCtx.fillRect(uv.u - 0.35 * s, uv.v - 0.35 * s, 0.7 * s, 0.7 * s);
+  var boulders = [];            // big enough to stop the rover: {x, z, r}
+  function scatterStones(moonScene) {
+    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x5b5955, roughness: 1, metalness: 0 }), true);
+    var total = isMobile ? 700 : 1700, lots = [[], [], [], []];
+    var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (var i = 0; i < total; i++) {
+      var size = Math.min(0.045 * Math.pow(hash2(i, 77) + 0.0015, -0.62), 2.4);
+      var th = hash2(i, 311) * Math.PI * 2, r = 4 + 135 * Math.pow(hash2(i, 523), 0.8);
+      var x = Math.cos(th) * r, z = Math.sin(th) * r;
+      if (Math.hypot(x + 15, z + 20) < 6 + size) continue;            // Starship pad
+      if (size > 0.3 && r < 19) continue;                             // rover's own loop
+      if (size > 0.3) boulders.push({ x: x, z: z, r: size });
+      e.set(hash2(i, 5) * 0.7, hash2(i, 6) * 6.28, hash2(i, 7) * 0.7);
+      m.compose(new THREE.Vector3(x, heightAt(x, z) + size * 0.22, z), q.setFromEuler(e), new THREE.Vector3(size, size, size));
+      lots[size > 0.3 ? 1 + i % 3 : 0].push(m.clone());
+    }
+    lots.forEach(function (list, n) {
+      if (!list.length) return;
+      var mesh = new THREE.InstancedMesh(stoneGeometry(n + 3, n ? 7 : 2), mat, list.length);
+      list.forEach(function (mm, k) { mesh.setMatrixAt(k, mm); });
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.raycast = function () {};
+      moonScene.add(mesh);
     });
-    trackDirty = true;
   }
 
-  // --------------------------------------------------------------------------
-  // Dust: recycled sprite pool kicked up behind the wheels
-  // --------------------------------------------------------------------------
-  var dustPool = [], dustIndex = 0;
-
-  function makeDustTexture() {
-    var s = 64;
+  // The 15 samples: paler stones, bracketed like every other target on the site
+  function buildSamples(moonScene) {
     var cv = document.createElement('canvas');
-    cv.width = cv.height = s;
-    var ctx = cv.getContext('2d');
-    var g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(200,196,188,0.55)');
-    g.addColorStop(0.6, 'rgba(170,166,158,0.18)');
-    g.addColorStop(1, 'rgba(150,146,138,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-    return new THREE.CanvasTexture(cv);
+    cv.width = cv.height = 128;
+    var c = cv.getContext('2d');
+    c.strokeStyle = '#bfe0ff'; c.lineWidth = 5;
+    [[8, 8, 1, 1], [120, 8, -1, 1], [8, 120, 1, -1], [120, 120, -1, -1]].forEach(function (k) {
+      c.beginPath(); c.moveTo(k[0] + k[2] * 26, k[1]); c.lineTo(k[0], k[1]); c.lineTo(k[0], k[1] + k[3] * 26); c.stroke();
+    });
+    var mark = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+    var out = [], shapes = [stoneGeometry(21, 6), stoneGeometry(22, 6), stoneGeometry(23, 6)];
+    while (out.length < 15) {
+      var x = (Math.random() - 0.5) * 100, z = (Math.random() - 0.5) * 100;
+      if (Math.hypot(x + 15, z + 20) < 8 || boulders.some(function (b) { return Math.hypot(b.x - x, b.z - z) < b.r + 2; })) continue;
+      var rock = new THREE.Mesh(shapes[out.length % 3], regolith(new THREE.MeshStandardMaterial({ color: 0x8f887c, roughness: 0.9, metalness: 0 }), true));
+      rock.position.set(x, heightAt(x, z) + 0.12, z);
+      rock.rotation.y = Math.random() * 6.28;
+      rock.scale.setScalar(0.34 + Math.random() * 0.14);
+      rock.castShadow = rock.receiveShadow = true;
+      rock.userData = { collected: false, id: out.length };
+      rock.visible = false;               // shown only while driving
+      var s = new THREE.Sprite(mark);
+      s.scale.setScalar(3.4); s.position.y = 0.3; s.raycast = function () {};
+      rock.add(s);
+      moonScene.add(rock);
+      out.push(rock);
+    }
+    return out;
   }
+
+  // --------------------------------------------------------------------------
+  // Wheel tracks: a recycled strip of pressed-soil prints
+  // --------------------------------------------------------------------------
+  var tracks, trackIndex = 0, lastPrint = null;
+  var GAUGE = 0.64, PRINT = 0.3;
+
+  function buildTracks(moonScene) {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    var c = cv.getContext('2d'), n;
+    c.filter = 'blur(2px)';
+    c.fillStyle = 'rgba(58,56,53,0.5)'; c.fillRect(9, -8, 46, 80);
+    for (n = -1; n < 5; n++) {
+      c.fillStyle = 'rgba(18,17,16,0.6)'; c.fillRect(10, n * 16 + 2, 44, 5);
+      c.fillStyle = 'rgba(128,125,119,0.35)'; c.fillRect(10, n * 16 + 9, 44, 3);
+    }
+    c.fillStyle = 'rgba(132,129,123,0.4)'; c.fillRect(5, -8, 4, 80);   // soil pushed aside
+    c.fillStyle = 'rgba(14,14,13,0.45)'; c.fillRect(55, -8, 4, 80);
+    var tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+    var geo = new THREE.PlaneGeometry(0.3, PRINT * 1.03);
+    geo.rotateX(-Math.PI / 2);
+    var mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 1, metalness: 0 });
+    // drawn a hair nearer the eye, so uneven ground never swallows a print
+    mat.onBeforeCompile = function (sh) {
+      sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\n gl_Position = projectionMatrix * vec4(mvPosition.xyz * 0.985, 1.0);');
+    };
+    tracks = new THREE.InstancedMesh(geo, mat, isMobile ? 1600 : 4000);
+    tracks.count = 0;
+    tracks.frustumCulled = false;
+    tracks.receiveShadow = true;
+    tracks.raycast = function () {};
+    moonScene.add(tracks);
+  }
+
+  var trM = new THREE.Matrix4(), trQ = new THREE.Quaternion(), trP = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  function drawTracks(rover) {
+    if (!tracks) return;
+    var p = rover.position;
+    if (lastPrint && Math.hypot(p.x - lastPrint.x, p.z - lastPrint.z) < PRINT) return;
+    lastPrint = { x: p.x, z: p.z };
+    var cap = tracks.instanceMatrix.count, h = rover.rotation.y, lx = Math.cos(h), lz = -Math.sin(h);
+    [1, -1].forEach(function (side) {
+      trP.set(p.x + lx * GAUGE * side, 0, p.z + lz * GAUGE * side);
+      trP.y = heightAt(trP.x, trP.z) + 0.01;
+      tracks.setMatrixAt(trackIndex, trM.compose(trP, trQ.copy(rover.quaternion), one));
+      trackIndex = (trackIndex + 1) % cap;
+      tracks.count = Math.min(cap, tracks.count + 1);
+    });
+    tracks.instanceMatrix.needsUpdate = true;
+  }
+
+  // --------------------------------------------------------------------------
+  // Dust: with no air there is no cloud. Every grain flies its own arc and
+  // falls back at lunar gravity.
+  // --------------------------------------------------------------------------
+  var GRAINS = isMobile ? 500 : 1400, dust, dustVel = [], dustIndex = 0;
 
   function initDust(moonScene) {
-    var tex = makeDustTexture();
-    var count = isMobile ? 60 : 130;
-    for (var i = 0; i < count; i++) {
-      var sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: tex, transparent: true, opacity: 0, depthWrite: false
-      }));
-      sp.scale.set(0.6, 0.6, 1);
-      sp.userData = { life: 0, vel: new THREE.Vector3() };
-      sp.visible = false;
-      moonScene.add(sp);
-      dustPool.push(sp);
-    }
+    var pos = new Float32Array(GRAINS * 3).fill(-9999);
+    for (var i = 0; i < GRAINS; i++) dustVel.push(null);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x6f6c67, size: 0.017, transparent: true, opacity: 0.75, depthWrite: false }));
+    dust.frustumCulled = false;
+    dust.raycast = function () {};
+    moonScene.add(dust);
   }
 
-  function emitDust(pos, backDir, speed) {
+  function emitDust(rover, back, speed) {
     if (reducedMotion) return;
-    var n = Math.min(3, Math.ceil(speed * 4));
-    for (var i = 0; i < n; i++) {
-      var sp = dustPool[dustIndex];
-      dustIndex = (dustIndex + 1) % dustPool.length;
-      sp.position.copy(pos);
-      sp.position.x += (Math.random() - 0.5) * 1.6;
-      sp.position.z += (Math.random() - 0.5) * 1.6;
-      sp.position.y += 0.25;
-      sp.userData.life = 1;
-      sp.userData.vel.set(
-        backDir.x * speed * 1.6 + (Math.random() - 0.5) * 0.35,
-        0.5 + Math.random() * 0.9,           // lunar gravity: high, slow arcs
-        backDir.z * speed * 1.6 + (Math.random() - 0.5) * 0.35
-      );
-      sp.scale.set(0.5, 0.5, 1);
-      sp.visible = true;
+    var h = rover.rotation.y, lx = Math.cos(h), lz = -Math.sin(h), p = dust.geometry.attributes.position;
+    for (var n = Math.ceil(speed * (isMobile ? 0.8 : 2)); n > 0; n--) {
+      var side = n % 2 ? 1 : -1, x = rover.position.x + (lx * side * (GAUGE + (Math.random() - 0.5) * 0.25)) + back.x * 0.55;
+      var z = rover.position.z + (lz * side * (GAUGE + (Math.random() - 0.5) * 0.25)) + back.z * 0.55;
+      var push = speed * (0.12 + Math.random() * 0.3), spread = (Math.random() - 0.5) * 0.5;
+      p.setXYZ(dustIndex, x, heightAt(x, z) + 0.08, z);
+      dustVel[dustIndex] = [back.x * push + lx * spread, speed * (0.05 + Math.random() * Math.random() * 0.22), back.z * push + lz * spread];
+      dustIndex = (dustIndex + 1) % GRAINS;
     }
   }
 
   function updateDust(dt) {
-    for (var i = 0; i < dustPool.length; i++) {
-      var sp = dustPool[i];
-      if (sp.userData.life <= 0) continue;
-      sp.userData.life -= dt * 0.55;
-      if (sp.userData.life <= 0) { sp.visible = false; sp.material.opacity = 0; continue; }
-      sp.userData.vel.y -= dt * 1.35;        // ~1/6 g feel
-      sp.position.addScaledVector(sp.userData.vel, dt);
-      var l = sp.userData.life;
-      sp.material.opacity = Math.min(0.5, l * 0.55);
-      var sc = 0.5 + (1 - l) * 1.8;
-      sp.scale.set(sc, sc, 1);
+    var p = dust.geometry.attributes.position, live = false;
+    for (var i = 0; i < GRAINS; i++) {
+      var v = dustVel[i];
+      if (!v) continue;
+      live = true;
+      v[1] -= 1.62 * dt;
+      var x = p.getX(i) + v[0] * dt, y = p.getY(i) + v[1] * dt, z = p.getZ(i) + v[2] * dt;
+      if (v[1] < 0 && y < heightAt(x, z)) { dustVel[i] = null; y = -9999; }
+      p.setXYZ(i, x, y, z);
     }
-    if (trackDirty) { trackTex.needsUpdate = true; trackDirty = false; }
+    if (live) p.needsUpdate = true;
+  }
+
+  // --------------------------------------------------------------------------
+  // Light: one hard low Sun, its bounce off the soil, and nothing else
+  // --------------------------------------------------------------------------
+  var SUN = new THREE.Vector3(130, 46, 150).normalize(), sunLight;
+
+  function initLight(moonScene, moonRenderer) {
+    moonRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    moonRenderer.outputEncoding = THREE.sRGBEncoding;
+    moonRenderer.shadowMap.enabled = true;
+    moonRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    moonScene.add(new THREE.HemisphereLight(0x0b0f18, 0x8f8a80, 0.55));
+    sunLight = new THREE.DirectionalLight(0xfff4e6, 4.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.setScalar(isMobile ? 1024 : 2048);
+    sunLight.shadow.camera.near = 20;
+    sunLight.shadow.camera.far = 420;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.06;
+    moonScene.add(sunLight, sunLight.target);
+    aimShadows(null);
+  }
+
+  // The shadow map covers a small area: keep it round the rover while driving,
+  // moved by whole shadow pixels so the edges do not crawl.
+  var shU = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize();
+  var shV = new THREE.Vector3().crossVectors(SUN, shU), shBox = 0;
+  function aimShadows(rover) {
+    var box = rover ? 34 : 75, cam = sunLight.shadow.camera, t = sunLight.target.position;
+    if (box !== shBox) {
+      shBox = box;
+      cam.left = cam.bottom = -box; cam.right = cam.top = box;
+      cam.updateProjectionMatrix();
+    }
+    if (rover) t.copy(rover.position); else t.set(0, 0, 0);
+    var px = 2 * box / sunLight.shadow.mapSize.x, u = t.dot(shU), v = t.dot(shV);
+    t.addScaledVector(shU, Math.round(u / px) * px - u).addScaledVector(shV, Math.round(v / px) * px - v);
+    sunLight.position.copy(t).addScaledVector(SUN, 200);
+  }
+
+  // Metal and glass need something to reflect: black sky, lit ground, the Sun.
+  function dressCraft(moonRenderer, groups) {
+    var s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16);
+    s.add(new THREE.Mesh(g, new THREE.ShaderMaterial({
+      side: THREE.BackSide, uniforms: { sun: { value: SUN } },
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 sun; varying vec3 d; void main(){ vec3 n = normalize(d); float s = max(dot(n,sun),0.0);' +
+        ' vec3 c = mix(vec3(0.30,0.285,0.26), vec3(0.004), smoothstep(-0.03,0.02,n.y));' +
+        ' gl_FragColor = vec4(c + vec3(1.0,0.95,0.88)*(pow(s,220.0)*22.0), 1.0);\n#include <encodings_fragment>\n}'
+    })));
+    var pm = new THREE.PMREMGenerator(moonRenderer), env = pm.fromScene(s).texture;
+    pm.dispose();
+    var seen = [];
+    groups.forEach(function (grp) {
+      grp.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        var m = o.material;
+        if (!m || !m.isMeshStandardMaterial || seen.indexOf(m) >= 0) return;
+        seen.push(m);
+        m.envMap = env;
+        m.color.convertSRGBToLinear();
+        if (m.map) m.map.encoding = THREE.sRGBEncoding;
+        m.needsUpdate = true;
+      });
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -244,6 +496,12 @@
     rover.position.x = Math.max(-lim, Math.min(lim, rover.position.x));
     rover.position.z = Math.max(-lim, Math.min(lim, rover.position.z));
 
+    // boulders stop the rover instead of passing through it
+    boulders.forEach(function (b) {
+      var dx = rover.position.x - b.x, dz = rover.position.z - b.z, d = Math.hypot(dx, dz), min = b.r + 0.75;
+      if (d < min && d > 0) { rover.position.x = b.x + dx / d * min; rover.position.z = b.z + dz / d * min; }
+    });
+
     // terrain following + chassis attitude from fore/aft & left/right samples
     var x = rover.position.x, z = rover.position.z;
     var h = heightAt(x, z);
@@ -261,15 +519,15 @@
     // wheel spin
     if (rover.userData.wheels) {
       rover.userData.wheels.forEach(function (w) {
-        w.rotation.y -= drive.v * dt * 2.4; // spin axis of the inner wheel group
+        w.rotation.y -= drive.v * dt / 0.34; // rolls without slipping
       });
     }
 
     // dust + tracks while moving
     if (Math.abs(drive.v) > 0.6) {
       var back = fwd.clone().multiplyScalar(-Math.sign(drive.v));
-      emitDust(rover.position, back, Math.abs(drive.v) * 0.16);
-      drawTracks(x, z, rover.rotation.y);
+      emitDust(rover, back, Math.abs(drive.v));
+      drawTracks(rover);
     }
     return drive.v;
   }
@@ -355,6 +613,12 @@
   window.MoonMission = {
     heightAt: heightAt,
     buildTerrain: buildTerrain,
+    buildSamples: buildSamples,
+    boulders: boulders,
+    initLight: initLight,
+    aimShadows: aimShadows,
+    dressCraft: dressCraft,
+    sun: SUN,
     initDust: initDust,
     updateDust: updateDust,
     stepRover: stepRover,

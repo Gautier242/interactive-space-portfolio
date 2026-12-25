@@ -104,6 +104,7 @@
     pts.raycast = () => {};
     pts.userData.parallax = 1;        // camera.js finds the sky by this mark
     sky.add(pts);
+    window.skyStars = pts;            // the Moon view shows the same sky
   }).catch(e => console.warn('[sky] stars unavailable', e));
 
   // NASA Deep Star Maps 2020 (Milky Way only, no bright stars). Kept very

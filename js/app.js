@@ -1308,12 +1308,13 @@ let moonSurfaceActive = false;
 let moonStarship, moonViper, moonLRO, moonEarth;
 
 function initMoonSurface() {
+  if (moonScene) return;               // the timer and the idle warm-up both call this
   const moonCanvas = document.getElementById('moonSurface');
   
   moonScene = new THREE.Scene();
-  moonScene.background = new THREE.Color(0x0a0a0a);
+  moonScene.background = new THREE.Color(0x000000);
   
-  moonCamera = new THREE.PerspectiveCamera(60, leftPanel.clientWidth / leftPanel.clientHeight, 0.1, 5000);
+  moonCamera = new THREE.PerspectiveCamera(60, leftPanel.clientWidth / leftPanel.clientHeight, 0.1, 6000);
   moonCamera.position.set(8, 5, 15); // Better starting angle
   moonCamera.lookAt(0, 0, 0);
   
@@ -1321,27 +1322,7 @@ function initMoonSurface() {
   moonRenderer.setSize(leftPanel.clientWidth, leftPanel.clientHeight);
   moonRenderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
   
-  // Lighting: hard sun at a low angle for long lunar shadows, faint
-  // blue earthshine fill. Shadows only exist in this scene.
-  moonRenderer.shadowMap.enabled = true;
-  moonRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-  const ambientMoon = new THREE.AmbientLight(0x8899bb, 0.22);
-  moonScene.add(ambientMoon);
-
-  const sunLightMoon = new THREE.DirectionalLight(0xfff6e8, 1.55);
-  sunLightMoon.position.set(160, 40, 60);
-  sunLightMoon.castShadow = true;
-  sunLightMoon.shadow.mapSize.set(1024, 1024);
-  sunLightMoon.shadow.camera.left = -80;
-  sunLightMoon.shadow.camera.right = 80;
-  sunLightMoon.shadow.camera.top = 80;
-  sunLightMoon.shadow.camera.bottom = -80;
-  sunLightMoon.shadow.camera.near = 20;
-  sunLightMoon.shadow.camera.far = 420;
-  sunLightMoon.shadow.bias = -0.0015;
-  moonScene.add(sunLightMoon);
-  moonScene.add(sunLightMoon.target);
+  MoonMission.initLight(moonScene, moonRenderer);
 
   // Terrain heightfield + regolith/wheel-track texture + dust (moon-mission.js)
   MoonMission.buildTerrain(moonScene);
@@ -1350,7 +1331,6 @@ function initMoonSurface() {
   // Starship HLS on the pad (ring-weld stainless model)
   const starshipGroup = Spacecraft.buildStarshipHLS();
   starshipGroup.position.set(-15, MoonMission.heightAt(-15, -20), -20);
-  starshipGroup.traverse(o => { if (o.isMesh) o.castShadow = true; });
   starshipGroup.userData = { name: 'Starship', type: 'clickable', baseY: MoonMission.heightAt(-15, -20) };
   moonScene.add(starshipGroup);
   moonStarship = starshipGroup;
@@ -1359,7 +1339,6 @@ function initMoonSurface() {
   const viperGroup = Spacecraft.buildViper();
   viperGroup.scale.multiplyScalar(2.1);
   viperGroup.position.set(5, MoonMission.heightAt(5, 5), 5);
-  viperGroup.traverse(o => { if (o.isMesh) o.castShadow = true; });
   viperGroup.userData.name = 'VIPER';
   viperGroup.userData.type = 'clickable';
   moonScene.add(viperGroup);
@@ -1372,57 +1351,23 @@ function initMoonSurface() {
   lroGroup.userData = { name: 'LRO', type: 'clickable' };
   moonScene.add(lroGroup);
   moonLRO = lroGroup;
+  MoonMission.dressCraft(moonRenderer, [starshipGroup, viperGroup, lroGroup]);
 
   // Earthrise: the textured Earth hanging in the black sky
-  moonEarth = PlanetsReal.createPlanet({ name: 'Earth', size: 8 });
+  moonEarth = PlanetsReal.createPlanet({ name: 'Earth', size: 11 });
+  moonEarth.traverse(o => {                // lit by the same Sun as the ground
+    if (o.material && o.material.uniforms) o.material.uniforms.uSunPos = { value: MoonMission.sun.clone().multiplyScalar(1e5) };
+  });
   moonEarth.position.set(80, 40, -200);
   moonEarth.userData.name = 'Earth';
   moonScene.add(moonEarth);
 
   // Add collectible moon rocks (only visible in rover POV)
-  const moonRocks = [];
-  const rockGeo = new THREE.DodecahedronGeometry(0.8, 0);
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x666666,
-    roughness: 0.95,
-    metalness: 0.05,
-    emissive: 0x333333,
-    emissiveIntensity: 0.05
-  });
-
-  for (let i = 0; i < 15; i++) {
-    const rock = new THREE.Mesh(rockGeo, rockMat.clone());
-    rock.position.x = (Math.random() - 0.5) * 100;
-    rock.position.z = (Math.random() - 0.5) * 100;
-    rock.position.y = MoonMission.heightAt(rock.position.x, rock.position.z) + 0.3;
-    rock.rotation.x = Math.random() * Math.PI;
-    rock.rotation.y = Math.random() * Math.PI;
-    rock.rotation.z = Math.random() * Math.PI;
-    rock.userData = { collected: false, id: i };
-    rock.scale.set(1.5 + Math.random() * 0.5, 1.5 + Math.random() * 0.5, 1.5 + Math.random() * 0.5);
-    rock.castShadow = true;
-    rock.visible = false;  // START HIDDEN
-    moonScene.add(rock);
-    moonRocks.push(rock);
-  }
+  const moonRocks = MoonMission.buildSamples(moonScene);
 
   // Store rocks globally for collision detection
   window.moonRocks = moonRocks;
   window.rocksCollected = 0;
-
-  // Stars
-  const moonStarsGeo = new THREE.BufferGeometry();
-  const moonStarsVerts = [];
-  for (let i = 0; i < 3000; i++) {
-    const x = (Math.random() - 0.5) * 2000;
-    const y = Math.random() * 1000;
-    const z = (Math.random() - 0.5) * 2000;
-    moonStarsVerts.push(x, y, z);
-  }
-  moonStarsGeo.setAttribute('position', new THREE.Float32BufferAttribute(moonStarsVerts, 3));
-  const moonStarsMat = new THREE.PointsMaterial({ size: 1.5, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
-  const moonStars = new THREE.Points(moonStarsGeo, moonStarsMat);
-  moonScene.add(moonStars);
 
   // Mobile Moon Rotation Logic
   moonCanvas.addEventListener('touchstart', (e) => {
@@ -1962,10 +1907,9 @@ if (!viperManualControl && !roverPOVMode) {
                   };
                 }
                 if (m.emissive) {
-                  m.emissive.setHex(0x00ff00);
-                  m.emissiveIntensity = 2.0;
+                  m.emissive.setHex(0x5b8fd0);   // a brief blue glint
+                  m.emissiveIntensity = 0.12;
                 }
-                if (m.color) m.color.setHex(0x00ff00);
               });
 
               setTimeout(() => {
@@ -2050,6 +1994,14 @@ if (!viperManualControl && !roverPOVMode) {
       
       moonEarth.rotation.y += 0.001 * frames;
     }
+    if (window.skyStars && !moonScene.userData.stars) {
+      const stars = moonScene.userData.stars = window.skyStars.clone();
+      stars.material = window.skyStars.material.clone();
+      stars.material.uniforms.uFade.value = 0.55;   // sunlit ground: a dimmer sky
+      stars.rotation.x = THREE.MathUtils.degToRad(-23.44);
+      moonScene.add(stars);
+    }
+    MoonMission.aimShadows(roverPOVMode ? moonViper : null);
     moonRenderer.render(moonScene, moonCamera);
     return;
   } else {

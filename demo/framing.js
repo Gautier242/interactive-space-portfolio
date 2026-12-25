@@ -78,7 +78,8 @@
       1 - THREE.MathUtils.smoothstep(camera.position.length(), 80, 97));
     sun.scale.setScalar(0.38 + 0.62 * near);
     orbits.forEach(l => { l.visible = near > 0.02; });   // edge-on they pile up into stripes
-    root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && rise < 1);   // tour3.css: quiet buttons
+    root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && rise < 1 &&
+      !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive));   // tour3.css: quiet buttons
     if (window.__tourDriving) return;
     if (directing) {
       if (!still) {
