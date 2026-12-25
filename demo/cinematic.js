@@ -172,10 +172,11 @@
     uniforms: {
       tDiffuse: { value: frame.texture }, uExposure: { value: 1.0 },
       uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
+      uSun: { value: new THREE.Vector2() }, uFlare: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uExposure, uTime; uniform vec2 uRes;
+      uniform sampler2D tDiffuse; uniform float uExposure, uTime, uFlare; uniform vec2 uRes, uSun;
       varying vec2 vUv;
       // ACES filmic curve, Stephen Hill's fit
       vec3 aces(vec3 c) {
@@ -184,14 +185,30 @@
         return clamp(mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602) * c, 0.0, 1.0);
       }
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      // What a wide cinema lens does with the Sun in frame: a thin horizontal
+      // streak, a little veil, two faint reflections across the centre.
+      vec3 flare(float aspect) {
+        vec2 k = vec2(aspect, 1.0), p = (vUv - uSun) * k;
+        float y = abs(p.y), x = abs(p.x);
+        vec3 f = vec3(0.30, 0.55, 1.0) * (0.55 * exp(-y * 260.0) + 0.10 * exp(-y * 45.0)) * exp(-x * 2.2);
+        f += vec3(1.0, 0.90, 0.78) * 0.07 * exp(-length(p) * 4.5);
+        vec2 axis = (vec2(0.5) - uSun) * k;
+        float a = length(p - axis * 1.55), b = length(p - axis * 2.5);
+        f += vec3(0.35, 0.75, 0.65) * 0.018 * (1.0 - smoothstep(0.045, 0.055, a));
+        f += vec3(0.75, 0.45, 0.25) * 0.012 * smoothstep(0.02, 0.12, b) * (1.0 - smoothstep(0.12, 0.135, b));
+        return f * uFlare;
+      }
       void main() {
         vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(60.0)) * uExposure;
+        if (uFlare > 0.0) c += flare(uRes.x / uRes.y);
         // soft lens falloff toward the corners
         vec2 d = (vUv - 0.5) * vec2(min(uRes.x / uRes.y, 1.4), 1.0);
-        c *= 1.0 - 0.30 * smoothstep(0.25, 0.95, length(d));
+        c *= 1.0 - 0.42 * smoothstep(0.25, 0.95, length(d));
         // cool shadows, neutral-warm highlights
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c *= mix(vec3(0.93, 1.0, 1.10), vec3(1.02, 1.0, 0.97), smoothstep(0.0, 0.45, l));
+        // deeper shadows, firmer highlights, pivoting on mid grey
+        c *= pow(max(l, 1e-4) / 0.18, 0.12);
         c = aces(c / 0.6);
         c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
         // film grain: barely visible, and it hides banding in the dark gradients
@@ -226,6 +243,32 @@
     idle = setTimeout(sizeFrame, 150);
   }).observe(document.getElementById('leftPanel'));
 
+  // How much of the Sun the lens sees: 0 when it is out of frame or behind a
+  // body. Half hidden, the flare moves to the part that still shows.
+  const toSun = new THREE.Vector3(), toBody = new THREE.Vector3(), glow = new THREE.Vector3();
+  const blockers = ['Mercury', 'Venus', 'Earth', 'Moon', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
+    .map(n => bodies[n]).filter(Boolean);
+  function aimFlare() {
+    const dist = camera.position.length(), sunR = Math.asin(Math.min(1, 18 * sun.scale.x / dist));
+    toSun.copy(camera.position).multiplyScalar(-1 / dist);
+    glow.set(0, 0, 0);
+    let seen = THREE.MathUtils.smoothstep(dist, 45, 100);   // no flare while studying the Sun itself
+    for (const b of blockers) {
+      toBody.copy(b.mesh.position).sub(camera.position);
+      const d = toBody.length();
+      if (d > dist || d < b.size) continue;
+      const gap = toSun.angleTo(toBody) - Math.asin(b.size / d);        // Sun's centre above the limb
+      const open = THREE.MathUtils.clamp((gap / sunR + 1) / 2, 0, 1);
+      if (open < 1) glow.copy(toSun).multiplyScalar(d).sub(toBody).normalize().multiplyScalar(18 * sun.scale.x * (1 - open));
+      seen *= Math.sqrt(open);
+    }
+    glow.project(camera);
+    const edge = Math.max(Math.abs(glow.x), Math.abs(glow.y));
+    if (glow.z > 1) seen = 0;
+    grade.uniforms.uSun.value.set(glow.x * 0.5 + 0.5, glow.y * 0.5 + 0.5);
+    grade.uniforms.uFlare.value = seen * (1 - THREE.MathUtils.smoothstep(edge, 0.95, 1.25));
+  }
+
   // ---- 5. take over the draw call -------------------------------------
   // app.js calls renderer.render(scene, camera) inside its own rAF. We
   // intercept that one call rather than forking the loop, so every bit of
@@ -235,6 +278,7 @@
     if (sc !== scene || cam !== camera) return rawRender(sc, cam);
     starMat.uniforms.uFade.value = starMat.opacity;   // camera.js dims the sky close up on phones
     if (!still) grade.uniforms.uTime.value = (performance.now() / 41 | 0) % 97;   // grain at 24 fps
+    aimFlare();
     renderer.setRenderTarget(frame);
     rawRender(scene, camera);
     bloom.render(renderer, null, frame, 0, false);

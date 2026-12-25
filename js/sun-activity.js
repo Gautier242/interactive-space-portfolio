@@ -31,8 +31,9 @@
         'varying vec2 vUv;',
         'varying vec3 vPos;',
         'varying vec3 vNormalW;',
-        'varying vec3 vViewDir;',
+        'varying vec3 vViewDir; varying float vSize;',
         'void main(){',
+        '  vSize=length(modelMatrix[0].xyz);',
         '  vUv=uv; vPos=normalize(position);',
         '  vNormalW=normalize(mat3(modelMatrix)*normal);',
         '  vec4 w=modelMatrix*vec4(position,1.0);',
@@ -42,7 +43,7 @@
       ].join('\n'),
       fragmentShader: [
         'uniform float uTime; uniform sampler2D uMap; uniform float uHighlight;',
-        'varying vec2 vUv; varying vec3 vPos; varying vec3 vNormalW; varying vec3 vViewDir;',
+        'varying vec2 vUv; varying vec3 vPos; varying vec3 vNormalW; varying vec3 vViewDir; varying float vSize;',
         'void main(){',
         '  vec3 raw = texture2D(uMap, vUv).rgb;',
         // the source photo is a false-colour red-orange; keep its structure but
@@ -54,7 +55,7 @@
         '  col *= mix(vec3(0.42,0.20,0.09), vec3(1.0), pow(ndv,0.55));',
         // the lens stops down close up, so the surface stays readable; from
         // afar the disc is blinding, as it should be
-        '  float far = smoothstep(70.0, 260.0, length(cameraPosition));',
+        '  float far = smoothstep(70.0, 260.0, length(cameraPosition) / vSize);',
         '  col = mix(col*1.9, col*3.0 + vec3(5.6,5.0,4.2)*(0.45+0.55*ndv), far);',
         '  col *= 1.0 + 0.45*uHighlight;',
         '  gl_FragColor=vec4(col,1.0);',

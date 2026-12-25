@@ -1792,6 +1792,7 @@ bodyData.forEach(d => {
   
   bodies[d.name] = { 
     mesh, 
+    size: d.size,
     orbit: d.orbit, 
     speed: d.speed, 
     angle: Math.random() * Math.PI * 2, 
@@ -2125,12 +2126,12 @@ if (!viperManualControl && !roverPOVMode) {
               b.mesh.lookAt(target);
               
             } else if (b.isSatellite) {
-              const orbitSpeed = 12;
+              const orbitSpeed = 4;
               b.mesh.position.x = parentBody.mesh.position.x + Math.cos(b.angle * orbitSpeed) * b.moonDist;
               b.mesh.position.y = parentBody.mesh.position.y + Math.sin(b.angle * orbitSpeed * 0.5) * (b.moonDist * 0.3);
               b.mesh.position.z = parentBody.mesh.position.z + Math.sin(b.angle * orbitSpeed) * b.moonDist;
             } else {
-              const moonSpeed = 8;
+              const moonSpeed = 3;   // framing.js divides by it
               b.mesh.position.x = parentBody.mesh.position.x + Math.cos(b.angle * moonSpeed) * b.moonDist;
               b.mesh.position.y = parentBody.mesh.position.y;
               b.mesh.position.z = parentBody.mesh.position.z + Math.sin(b.angle * moonSpeed) * b.moonDist;
