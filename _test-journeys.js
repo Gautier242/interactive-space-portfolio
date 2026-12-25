@@ -474,6 +474,64 @@ async function matteSun(browser) {
   await p.context().close();
 }
 
+// The speed menu belongs to the bar: same glass and round shape, centred on its button.
+async function speedMenu(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.click('#btnSpeed');
+  await p.click('#speedDropdown [data-speed="2"]');
+  await p.click('#btnSpeed');
+  const m = await p.evaluate(() => {
+    const menu = document.getElementById('speedDropdown'), a = menu.getBoundingClientRect(), b = document.getElementById('btnSpeed').getBoundingClientRect();
+    return { off: Math.abs(a.left + a.width / 2 - b.left - b.width / 2), radius: parseFloat(getComputedStyle(menu).borderRadius),
+      on: [...menu.querySelectorAll('.active')].map(x => x.textContent).join() };
+  });
+  assert.ok(m.off < 1.5, 'menu centred on its button: ' + m.off);
+  assert.ok(m.radius >= 20, 'menu as round as the bar: ' + m.radius);
+  assert.strictEqual(m.on, '2x', 'current speed is marked');
+  assert.deepStrictEqual(p.errors, []);
+  await p.close();
+}
+
+// The bar can be put anywhere on the map and never leaves it.
+async function movableBar(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const box = sel => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom }; }, sel);
+  const inside = async (sel, what) => {
+    const b = await box(sel), limit = await p.evaluate(() => { const r = document.querySelector('.right').getBoundingClientRect(); return r.width ? r.left : innerWidth; });
+    assert.ok(b.x >= 0 && b.y >= 80 && b.r <= limit && b.b <= innerH, what + ' stays on the map: ' + JSON.stringify({ b, limit }));
+  };
+  const innerH = 900, start = await box('.controls');
+  const drag = async (x, y) => {
+    const g = await box('.bar-grip');
+    await p.mouse.move((g.x + g.r) / 2, (g.y + g.b) / 2);
+    await p.mouse.down(); await p.mouse.move(x, y, { steps: 5 }); await p.mouse.up();
+  };
+  await drag(1200, 5);
+  await inside('.controls', 'bar in the top right corner');
+  assert.ok((await box('.controls')).y < 250, 'bar went up');
+  await p.click('#btnSpeed');
+  await inside('#speedDropdown', 'speed menu near the top');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { document.querySelector('.panel-grip').focus(); });
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+  await p.waitForTimeout(500);
+  await inside('.controls', 'bar after widening the panel');
+  await p.reload();
+  await p.waitForSelector('.wel-go'); await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  assert.ok((await box('.controls')).y < 250, 'place remembered');
+  await p.dblclick('.bar-grip');
+  assert.ok(Math.abs((await box('.controls')).y - start.y) < 1, 'double-click puts it back');
+  await p.focus('.bar-grip'); await p.keyboard.press('ArrowUp');
+  assert.ok((await box('.controls')).y < start.y - 5, 'arrow keys move it too');
+  assert.deepStrictEqual(p.errors, []);
+  await p.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -488,6 +546,8 @@ async function matteSun(browser) {
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),
+    'speed menu': () => speedMenu(browser),
+    'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),

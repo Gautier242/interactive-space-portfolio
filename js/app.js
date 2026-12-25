@@ -2547,6 +2547,8 @@ function setSpeedOpen(open) {
   // tappable. Position it fixed (relative to the viewport) above the speed
   // button when opening, which escapes every ancestor's clipping.
   speedDropdown.classList.toggle('active', open);
+  // the rover sets the speed too: the button's label is what is current
+  if (open) speedDropdown.querySelectorAll('button').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.speed) === parseFloat(speedBtn.textContent)));
   if (open && isMobileDevice) {
     const r = speedBtn.getBoundingClientRect();
     speedDropdown.style.position = 'fixed';
@@ -2622,6 +2624,7 @@ function closeSpeedIfOutside(e) {
 }
 document.addEventListener('click', closeSpeedIfOutside);
 document.addEventListener('touchend', closeSpeedIfOutside);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isSpeedOpen()) setSpeedOpen(false); });
 
 // Mobile: Press-and-hold zoom functionality
 let zoomInterval = null;

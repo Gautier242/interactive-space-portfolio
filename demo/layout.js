@@ -77,6 +77,53 @@
     setShare((share || measured()) + step, true);
   });
 
+  // ---- the button bar: drag it by its dots to any free place on the map -----
+  const bar = document.querySelector('.controls'), BAR = 'barPlace';
+  const handle = document.createElement('button');
+  handle.type = 'button';
+  handle.className = 'bar-grip';
+  handle.title = 'Drag to move this bar. Double-click to put it back.';
+  handle.setAttribute('aria-label', 'Move this bar with the arrow keys');
+  handle.innerHTML = '<svg width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>';
+  bar.prepend(handle);
+  let spot = [.5, 0];                // fractions of the free map: 0 left/bottom, 1 right/top
+  function setPlace(x, y, keep) {
+    spot = [x, y].map(v => Math.min(1, Math.max(0, v)));
+    bar.style.setProperty('--bar-x', spot[0]);
+    bar.style.setProperty('--bar-y', spot[1]);
+    bar.classList.toggle('at-top', spot[1] > .5);
+    if (keep) try { localStorage.setItem(BAR, spot.join()); } catch (_) {}
+  }
+  try {
+    const kept = (localStorage.getItem(BAR) || '').split(',').map(parseFloat);
+    if (kept.length === 2 && kept.every(isFinite)) setPlace(...kept);
+  } catch (_) {}
+  // How far the bar can travel, measured from the stylesheet's own limits.
+  function travel() {
+    const now = spot, at = (x, y) => { setPlace(x, y); return bar.getBoundingClientRect(); };
+    const a = at(0, 0), b = at(1, 1);
+    setPlace(...now);
+    return [Math.max(1, b.left - a.left), Math.max(1, a.top - b.top)];
+  }
+  let grab = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    handle.setPointerCapture(e.pointerId);
+    grab = { x: e.clientX, y: e.clientY, spot, room: travel() };
+  });
+  handle.addEventListener('pointermove', e => {
+    if (grab) setPlace(grab.spot[0] + (e.clientX - grab.x) / grab.room[0], grab.spot[1] + (grab.y - e.clientY) / grab.room[1]);
+  });
+  handle.addEventListener('lostpointercapture', () => { grab = null; setPlace(...spot, true); });
+  handle.addEventListener('dblclick', () => setPlace(.5, 0, true));
+  handle.addEventListener('keydown', e => {
+    const step = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[e.key];
+    if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const room = travel();
+    setPlace(spot[0] + step[0] / room[0], spot[1] + step[1] / room[1], true);
+  });
+
   const wide = document.createElement('button');
   wide.type = 'button';
   wide.className = 'detail-wide';

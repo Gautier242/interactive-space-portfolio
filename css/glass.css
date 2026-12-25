@@ -137,7 +137,11 @@ html:not(.mobile-device) .obj-toggle { top: calc(var(--head) + 4px); left: 190px
 html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; }
 html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
-  left: calc((100% - var(--cover)) / 2); bottom: 28px;
+  /* --bar-x and --bar-y (0 to 1, layout.js) place the bar inside the free map */
+  left: calc(12px + (100% - var(--cover) - 24px) * var(--bar-x, .5));
+  bottom: calc(28px + (100% - 28px - var(--bar-top)) * var(--bar-y, 0));
+  transform: translate(calc(-100% * var(--bar-x, .5)), calc(100% * var(--bar-y, 0)));
+  --bar-top: calc(var(--head) + var(--row) + 54px);
   width: max-content; max-width: calc(100% - var(--cover) - 24px); flex-wrap: wrap; justify-content: center;
   padding: 7px; gap: 4px;
   background: var(--glass); border: 1px solid var(--line); border-radius: 28px;
@@ -152,7 +156,17 @@ html:not(.mobile-device) .controls button:hover { background: rgba(255, 255, 255
 html:not(.mobile-device) .controls.attn { background: rgba(10, 18, 36, .82); animation-name: bar-halo; animation-duration: 3s; }
 @keyframes bar-halo { 50% { border-color: rgba(159, 192, 240, .8); box-shadow: 0 0 0 4px rgba(110, 163, 255, .16), 0 0 34px rgba(110, 163, 255, .45); } }
 html:not(.mobile-device) .controls button.active { background: rgba(255, 255, 255, .2); }
-html:not(.mobile-device) .speed-dropdown { background: rgba(10, 18, 36, .94); }
+/* near-opaque: a blur inside the bar's own blur does not show */
+html:not(.mobile-device) .speed-dropdown {
+  left: 50%; transform: translateX(-50%); margin: 0 0 14px; padding: 7px; gap: 2px;
+  background: rgba(10, 18, 36, .94); border: 1px solid var(--line); border-radius: 28px; backdrop-filter: none;
+}
+html:not(.mobile-device) .speed-dropdown button { height: 34px; min-width: 58px; font-size: 14px; }
+html:not(.mobile-device) .controls.at-top .speed-dropdown { bottom: auto; top: 100%; margin: 14px 0 0; }
+.bar-grip { cursor: grab; touch-action: none; }
+.bar-grip:active { cursor: grabbing; }
+html:not(.mobile-device) .controls .bar-grip { min-width: 26px; padding: 0; color: rgba(255, 255, 255, .6); }
+.bar-grip svg { display: block; margin: auto; }
 html:not(.mobile-device) #legendText { top: calc(var(--head) + var(--row) + 54px); left: 32px; transform: none; max-width: min(460px, calc(100% - var(--cover) - 64px)); }
 html:not(.mobile-device) :is(.rov-hint, .rov-hint.on) { left: 32px; top: calc(var(--head) + var(--row) + 54px); }
 html:not(.mobile-device) .t3-pill { left: calc((100% - var(--cover)) / 2); bottom: 100px; }
@@ -160,6 +174,7 @@ html:not(.mobile-device) #missionHud { top: calc(var(--head) + var(--row) + 54px
 html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) + 16px); padding: 12px 18px; border-radius: 999px; }
 html:not(.mobile-device) #missionIntro { padding-right: var(--cover); }
 /* full screen shows the map alone, without the title bar */
+html:not(.mobile-device) .left:fullscreen .controls { --bar-top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen :is(.t3-replay, .obj-toggle, .map-layout) { top: 20px; }
 html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHud) { top: calc(var(--row) + 70px); }
 

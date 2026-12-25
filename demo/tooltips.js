@@ -38,7 +38,7 @@
     let x = r.left - p.left + r.width / 2 - w / 2;
     x = Math.max(6, Math.min(panel.clientWidth - w - 6, x));
     tip.style.transform =
-      `translate(${Math.round(x)}px, ${Math.round(r.top - p.top - 34)}px)`;
+      `translate(${Math.round(x)}px, ${Math.round(el.closest('.at-top') ? r.bottom - p.top + 10 : r.top - p.top - 34)}px)`;
   }
   function hide() { shownFor = null; tip.classList.remove('on'); }
 
