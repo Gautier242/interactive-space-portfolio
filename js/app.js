@@ -1243,7 +1243,9 @@ if (isMobileDevice && canvas) {
   }, { passive: false });
 }
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// No antialias here: the scene is drawn, and smoothed, in cinematic.js's own
+// buffer. This canvas only receives the finished picture.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setSize(leftPanel.clientWidth, leftPanel.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
 

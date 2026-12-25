@@ -164,6 +164,13 @@
   const hp = bloom.materialHighPassFilter;
   hp.fragmentShader = hp.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );',
     'gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 7.0 ) );');
+  // The stock pass ends by blending the glow back into `frame`, which makes the
+  // GPU antialias that whole buffer a second time (16 ms full-screen on a
+  // high-density display). It gets a one-pixel target instead, and the grade
+  // adds the glow itself.
+  hp.uniforms.tFrame = { value: frame.texture };
+  hp.fragmentShader = hp.fragmentShader.replace(/tDiffuse/g, 'tFrame');
+  const sink = new THREE.WebGLRenderTarget(1, 1);
   if (hdr) {
     [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]
       .forEach(t => { t.texture.type = THREE.HalfFloatType; });
@@ -171,13 +178,13 @@
 
   const grade = new THREE.ShaderMaterial({
     uniforms: {
-      tDiffuse: { value: frame.texture }, uExposure: { value: 1.0 },
+      tDiffuse: { value: frame.texture }, tGlow: { value: bloom.renderTargetsHorizontal[0].texture }, uExposure: { value: 1.0 },
       uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
       uSun: { value: new THREE.Vector2() }, uFlare: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uExposure, uTime, uFlare; uniform vec2 uRes, uSun;
+      uniform sampler2D tDiffuse, tGlow; uniform float uExposure, uTime, uFlare; uniform vec2 uRes, uSun;
       varying vec2 vUv;
       // ACES filmic curve, Stephen Hill's fit
       vec3 aces(vec3 c) {
@@ -200,7 +207,8 @@
         return f * uFlare;
       }
       void main() {
-        vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(60.0)) * uExposure;
+        vec4 glow = texture2D(tGlow, vUv);
+        vec3 c = min(texture2D(tDiffuse, vUv).rgb + glow.rgb * glow.a, vec3(60.0)) * uExposure;
         if (uFlare > 0.0) c += flare(uRes.x / uRes.y);
         // soft lens falloff toward the corners
         vec2 d = (vUv - 0.5) * vec2(min(uRes.x / uRes.y, 1.4), 1.0);
@@ -282,7 +290,7 @@
     aimFlare();
     renderer.setRenderTarget(frame);
     rawRender(scene, camera);
-    bloom.render(renderer, null, frame, 0, false);
+    bloom.render(renderer, null, sink, 0, false);
     renderer.setRenderTarget(null);
     screen.render(renderer);
   };
