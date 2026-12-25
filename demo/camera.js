@@ -320,10 +320,13 @@
       const m = bodies[key] && bodies[key].mesh;
       if (!m || m === selfMesh) continue;
       const c = m.getWorldPosition(V());
-      const t = V().subVectors(c, from).dot(seg);
-      if (t <= 0 || t >= segLen) continue;          // not between us and it
+      // clamped, so a camera parked inside or against a planet counts too
+      const t = Math.min(Math.max(V().subVectors(c, from).dot(seg), 0), segLen);
       const perp = V().copy(from).addScaledVector(seg, t).distanceTo(c);
-      if (perp < radiusOf(m) * 1.25) return key;
+      // The globe itself, not its bounding box: Earth's box takes in its glow
+      // and measures 10.7 for a radius of 7, so every angle on the ISS (13 out)
+      // looked blocked and the search gave up behind the planet.
+      if (perp < Math.min(radiusOf(m), bodies[key].size || Infinity) * 1.25) return key;
     }
     return null;
   }

@@ -193,6 +193,35 @@ async function nothingUnderThePanel(browser, width, height) {
   await p.context().close();
 }
 
+// Wherever a craft is on its orbit, opening its project must show it, and not
+// the planet that happens to be in between.
+async function nothingInFrontOfTheCraft(browser) {
+  const p = await open(browser, { viewport: { width: 1280, height: 800 } }, '?p=mit');
+  await detailOpen(p);
+  await p.waitForTimeout(2500);                    // flight over, scene paused
+  const hidden = await p.evaluate(async () => {
+    const bad = [], at = m => m.getWorldPosition(new THREE.Vector3());
+    for (const [craft, planet] of [['ISS', 'Earth'], ['HWO', 'Earth'], ['LRO', 'Moon']]) {
+      const m = bodies[craft].mesh, home = m.position.clone(), c = at(bodies[planet].mesh);
+      const R = bodies[planet].size, d = at(m).distanceTo(c);
+      for (let deg = 0; deg < 360; deg += 30) {
+        const a = deg * Math.PI / 180;
+        m.position.set(c.x + Math.cos(a) * d, c.y, c.z + Math.sin(a) * d);
+        m.updateMatrixWorld(true);
+        __cam.flyTo(craft, { ms: 30 });
+        await new Promise(r => setTimeout(r, 250));
+        const sight = new THREE.Line3(camera.position.clone(), at(m));
+        const gap = sight.closestPointToPoint(c, true, new THREE.Vector3()).distanceTo(c);
+        if (gap < R * 1.02) bad.push(craft + ' ' + deg);
+      }
+      m.position.copy(home);
+    }
+    return bad;
+  });
+  assert.deepStrictEqual(hidden, [], 'hidden behind its planet');
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -201,6 +230,7 @@ async function nothingUnderThePanel(browser, width, height) {
     'phone landing clear of the buttons': () => phoneLanding(browser),
     'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
+    'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;
