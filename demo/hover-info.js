@@ -278,6 +278,8 @@
       elEpoch.textContent = new Date(EPOCH0 + simDays * 86400000).toISOString().slice(0, 10);
     }
 
+    // nobody is aiming during the opening sunrise (app.js updateHover does the same)
+    if (ptr && document.documentElement.classList.contains('sunrise')) close();
     if (infoOn && !hoverLocked && (frame++ & 3) === 0 && ptr) {
       const n = hit(ptr[0], ptr[1]);
       if (n && (!locked || locked.name !== n)) {

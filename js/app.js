@@ -2623,6 +2623,13 @@ if (!isMobileDevice) {
   function updateHover(e) {
     if (dragging) return;
     if (moonSurfaceActive) return; 
+    // The opening sunrise plays behind a pointer nobody is aiming with: it
+    // still rests where the welcome card's button was.
+    if (document.documentElement.classList.contains('sunrise')) {
+      lastHoverEvent = null;
+      clearHover();
+      return;
+    }
     
     const rect = canvas.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;

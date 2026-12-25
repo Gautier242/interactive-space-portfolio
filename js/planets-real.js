@@ -158,8 +158,8 @@
     '// hovered body: brighter, with a soft rim, so it reads as clickable while',
     '// keeping its surface (it used to be washed out to white)',
     'vec3 hover(vec3 col, float on, vec3 N, vec3 V){',
-    '  float rim = pow(1.0 - clamp(dot(N,V),0.0,1.0), 2.5);',
-    '  return col * (1.0 + 0.5*on) + vec3(0.55,0.72,1.0) * on * (0.05 + 0.9*rim);',
+    '  float rim = pow(1.0 - clamp(dot(N,V),0.0,1.0), 6.0);',
+    '  return col * (1.0 + 0.5*on) + vec3(0.55,0.72,1.0) * on * 0.7*rim;',
     '}'
   ].join('\n');
 

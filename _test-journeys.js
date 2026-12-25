@@ -34,8 +34,16 @@ async function visit(browser, opts, mobile) {
   // closing the card is not steering: the opening shot runs until a real gesture
   const opening = () => p.evaluate(() => window.__framing.opening);
   assert.strictEqual(await opening(), true, 'the opening shot survives the welcome card');
+  // meanwhile the buttons step back, and the first gesture brings them forward
+  await p.waitForFunction(() => document.documentElement.classList.contains('sunrise'), null, { timeout: 3000 });
+  // the pointer left where the card was must not light up the Earth behind it
+  if (!mobile) {
+    await p.mouse.move(250, 700); await p.waitForTimeout(400);
+    assert.strictEqual(await p.evaluate(() => bodies.Earth.mesh.children[0].material.uniforms.uHighlight.value), 0, 'nothing is lit during the sunrise');
+  }
   await p.keyboard.press('Shift');
   assert.strictEqual(await opening(), false, 'the first gesture ends the opening shot');
+  await p.waitForFunction(() => !document.documentElement.classList.contains('sunrise'), null, { timeout: 3000 });
 
   const ids = await p.$$eval('.pub-card', c => c.map(x => x.dataset.id));
   assert.deepStrictEqual([...ids].sort(), [...IDS].sort(), 'all nine projects are listed');
