@@ -68,16 +68,7 @@
     const c = group.worldToLocal(box.getCenter(new THREE.Vector3()));
     model.position.sub(c);
 
-    if (renderer.outputEncoding === THREE.sRGBEncoding) {
-      model.traverse(n => {
-        if (!n.isMesh) return;
-        (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => {
-          if (m && m.map && m.map.encoding !== THREE.sRGBEncoding) {
-            m.map.encoding = THREE.sRGBEncoding; m.needsUpdate = true;
-          }
-        });
-      });
-    }
+    Spacecraft.dress(renderer, model);
 
     // NASA's ISS (B) carries a detached cluster of flat discs floating well
     // above the station — 7 meshes at +2.75 against a next-nearest of -0.48.

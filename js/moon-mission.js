@@ -459,7 +459,7 @@
     groups.forEach(function (grp) {
       grp.traverse(function (o) {
         if (!o.isMesh) return;
-        o.castShadow = o.receiveShadow = true;
+        o.castShadow = o.receiveShadow = !(o.material && o.material.blending === THREE.AdditiveBlending); // a flame casts none
         var m = o.material;
         if (!m || !m.isMeshStandardMaterial || seen.indexOf(m) >= 0) return;
         seen.push(m);

@@ -4,7 +4,7 @@
 // MLI-foil textures. Deliberately no external assets. Each builder returns a
 // THREE.Group sized like the model it replaces so orbits/raycasts are stable.
 // Exposes window.Spacecraft = { buildISS, buildHWO, buildStarship,
-//                               buildViper, buildLRO }.
+//                               buildViper, buildLRO, dress }.
 // ============================================================================
 (function () {
   'use strict';
@@ -70,38 +70,6 @@
     var tex = new THREE.CanvasTexture(cv);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     texCache.rad = tex;
-    return tex;
-  }
-
-  function hexMirrorTexture() {
-    if (texCache.hex) return texCache.hex;
-    var cv = document.createElement('canvas');
-    cv.width = cv.height = 256;
-    var ctx = cv.getContext('2d');
-    ctx.fillStyle = '#c79a2a';
-    ctx.fillRect(0, 0, 256, 256);
-    var R = 30;
-    ctx.strokeStyle = 'rgba(60,42,8,0.9)';
-    ctx.lineWidth = 3;
-    for (var row = -1; row < 6; row++) {
-      for (var col = -1; col < 6; col++) {
-        var cx = col * R * 1.74 + (row % 2 ? R * 0.87 : 0) + 20;
-        var cy = row * R * 1.5 + 20;
-        ctx.beginPath();
-        for (var k = 0; k < 6; k++) {
-          var a = Math.PI / 3 * k + Math.PI / 6;
-          var px = cx + R * Math.cos(a), py = cy + R * Math.sin(a);
-          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        var shade = 0.85 + Math.random() * 0.3;
-        ctx.fillStyle = 'rgba(' + Math.round(214 * shade) + ',' + Math.round(168 * shade) + ',' + Math.round(52 * shade) + ',1)';
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-    var tex = new THREE.CanvasTexture(cv);
-    texCache.hex = tex;
     return tex;
   }
 
@@ -216,78 +184,91 @@
   }
 
   // ============================================================================
-  // HWO — segmented primary mirror, barrel baffle, layered sunshield, bus
+  // HWO — 19-segment primary, off-axis secondary on a tower, layered sunshield.
+  // Mirrors are silver, not gold: HWO is to observe in the ultraviolet, which
+  // gold absorbs. The final design is not chosen, so this is one plausible one.
   // ============================================================================
   function buildHWO() {
     var g = new THREE.Group();
-    var steel = matSteel();
-    var dark = matDark();
-
-    // barrel baffle housing the primary
-    var barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 1.6, 32, 1, true), dark);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.z = 0.3;
-    g.add(barrel);
-
-    // segmented primary mirror face
-    var mirror = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.25, 1.25, 0.1, 32),
-      new THREE.MeshStandardMaterial({
-        map: hexMirrorTexture(),
-        metalness: 0.9, roughness: 0.12,
-        emissive: 0x6b5210, emissiveIntensity: 0.25
-      })
-    );
-    mirror.rotation.x = Math.PI / 2;
-    mirror.position.z = -0.3;
-    g.add(mirror);
-
-    // secondary mirror on struts, out front
-    var sec = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 16), steel);
-    sec.rotation.x = Math.PI / 2;
-    sec.position.z = 1.8;
-    g.add(sec);
-    for (var i = 0; i < 3; i++) {
-      var a = (i / 3) * Math.PI * 2 + 0.5;
-      var strut = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 6), steel);
-      // lean each strut from the barrel rim in toward the secondary mirror
-      strut.position.set(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.95);
-      strut.rotation.x = Math.PI / 2;
-      strut.rotation.y = -Math.cos(a) * 0.19;
-      strut.rotation.x += Math.sin(a) * 0.19;
-      g.add(strut);
+    var steel = matSteel(), dark = matDark(), mli = matMLI();
+    function add(geo, mat, x, y, z, rx) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx;
+      g.add(m);
+      return m;
+    }
+    function beam(a, b, r, mat) {
+      var A = new THREE.Vector3().fromArray(a), d = new THREE.Vector3().fromArray(b).sub(A), len = d.length();
+      var m = add(new THREE.CylinderGeometry(r, r, len, 8), mat, A.x + d.x / 2, A.y + d.y / 2, A.z + d.z / 2);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     }
 
-    // spacecraft bus behind the mirror
-    var bus = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.1), matMLI());
-    bus.position.z = -1.15;
-    g.add(bus);
+    // primary: each hexagon is tilted to follow the bowl, so each one catches
+    // a slightly different part of the sky
+    var R = 0.29, FOCUS = 7, seg = new THREE.CylinderGeometry(R * 0.972, R * 0.972, 0.035, 6);
+    seg.rotateX(Math.PI / 2);
+    var back = seg.clone().scale(1.02, 1.02, 2.4);
+    var glass = new THREE.InstancedMesh(seg, new THREE.MeshStandardMaterial({ color: 0xeef2f7, metalness: 1, roughness: 0.06 }), 19);
+    var cells = new THREE.InstancedMesh(back, dark, 19);
+    var o = new THREE.Object3D(), n = 0;
+    for (var q = -2; q <= 2; q++) for (var r = -2; r <= 2; r++) {
+      if (Math.abs(q + r) > 2) continue;
+      var x = R * Math.sqrt(3) * (q + r / 2), y = R * 1.5 * r;
+      o.position.set(x, y, (x * x + y * y) / (4 * FOCUS) * 2);
+      o.lookAt(0, 0, FOCUS);
+      o.updateMatrix(); glass.setMatrixAt(n, o.matrix);
+      o.translateZ(-0.06);
+      o.updateMatrix(); cells.setMatrixAt(n++, o.matrix);
+    }
+    g.add(glass, cells);
 
-    // five-layer kite sunshield below/behind
+    // backplane truss
+    for (var k = 0; k < 6; k++) {
+      var a0 = k * Math.PI / 3, a1 = a0 + Math.PI / 3;
+      var p0 = [Math.cos(a0) * 1.05, Math.sin(a0) * 1.05, -0.1], p1 = [Math.cos(a1) * 1.05, Math.sin(a1) * 1.05, -0.1];
+      beam(p0, p1, 0.025, dark);
+      beam(p0, [Math.cos(a0) * 0.4, Math.sin(a0) * 0.4, -0.55], 0.025, dark);
+    }
+
+    // secondary mirror, clear of the light path, on a two-leg tower
+    beam([-0.5, -1.2, -0.05], [-0.1, -1.5, 2.1], 0.028, dark);
+    beam([0.5, -1.2, -0.05], [0.1, -1.5, 2.1], 0.028, dark);
+    beam([0, -1.75, 0], [0, -1.56, 2.1], 0.028, dark);
+    beam([0, -1.75, 0], [0, -1.2, -0.1], 0.028, dark);
+    var sec = add(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 32), glass.material, 0, -1.46, 2.12, Math.PI / 2 - 0.35);
+    var cap = add(new THREE.CylinderGeometry(0.19, 0.15, 0.16, 32), dark, 0, 0, 0);
+    cap.position.copy(sec.position).add(new THREE.Vector3(0, -0.035, 0.1));
+    cap.rotation.x = sec.rotation.x;
+
+    // instruments and spacecraft bus, in gold foil
+    add(new THREE.BoxGeometry(1.0, 1.0, 0.6), mli, 0, 0, -0.62);
+    add(new THREE.CylinderGeometry(0.42, 0.42, 0.4, 24), dark, 0, 0, -1.1, Math.PI / 2);
+    add(new THREE.BoxGeometry(1.1, 0.9, 0.5), mli, 0, 0, -1.95);
+
+    // five-layer sunshield: thin metallised film pulled taut between its tips
+    var film = new THREE.MeshStandardMaterial({
+      color: 0x57525f, metalness: 0.9, roughness: 0.42, side: THREE.DoubleSide,
+      bumpMap: mliTexture(), bumpScale: 0.006
+    });
+    var tips = [[0, 2.5], [1.75, 0.75], [1.75, -0.75], [0, -2.5], [-1.75, -0.75], [-1.75, 0.75]];
     for (var l = 0; l < 5; l++) {
-      var shield = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.2 - l * 0.06, 2.2 - l * 0.06, 0.012, 4),
-        new THREE.MeshStandardMaterial({
-          color: l % 2 ? 0xd8d4ce : 0xc0bcb6,
-          metalness: 0.85, roughness: 0.3,
-          side: THREE.DoubleSide
-        })
-      );
-      shield.rotation.x = Math.PI / 2;
-      shield.rotation.y = Math.PI / 4;
-      shield.position.z = -1.9 - l * 0.09;
-      g.add(shield);
+      var f = 1 - l * 0.035, sh = new THREE.Shape();
+      sh.moveTo(tips[0][0] * f, tips[0][1] * f);
+      for (var t = 1; t <= 6; t++) {
+        var A = tips[t - 1], B = tips[t % 6];
+        sh.quadraticCurveTo((A[0] + B[0]) * 0.46 * f, (A[1] + B[1]) * 0.46 * f, B[0] * f, B[1] * f);
+      }
+      add(new THREE.ShapeGeometry(sh, 10), film, 0, 0, -1.62 + l * 0.075);
     }
+    tips.forEach(function (T) { beam([0, 0, -1.68], [T[0], T[1], -1.64], 0.022, steel); });
 
-    // solar panel + HGA on the bus
-    var panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.02, 0.7), matSolar());
-    panel.position.set(0, -1.0, -1.3);
-    g.add(panel);
-    var dish = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), steel);
-    dish.position.set(0, 0.75, -1.5);
-    dish.rotation.x = -0.8;
-    g.add(dish);
-
+    // sunward side: solar array and antenna
+    [-1, 1].forEach(function (d) {
+      add(new THREE.BoxGeometry(1.2, 0.03, 0.7), matSolar(), d * 1.2, 0, -2.0, Math.PI / 2);
+    });
+    var dish = add(new THREE.SphereGeometry(0.3, 24, 8, 0, Math.PI * 2, 0, Math.PI / 3), matWhite(), 0, -0.1, -2.5, Math.PI / 2);
+    dish.material.side = THREE.DoubleSide;
     return g;
   }
 
@@ -601,50 +582,52 @@
   // ============================================================================
   function steelHullTexture() {
     if (texCache.hull) return texCache.hull;
+    var W = 1024, H = 1024, RING = 64;
     var cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 512;
+    cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
-    // brushed stainless base
-    var g = ctx.createLinearGradient(0, 0, 256, 0);
-    g.addColorStop(0, '#c2c6cb');
-    g.addColorStop(0.35, '#d8dbdf');
-    g.addColorStop(0.65, '#cdd1d5');
-    g.addColorStop(1, '#b9bdc2');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 512);
-    // vertical brushed streaks
-    for (var i = 0; i < 700; i++) {
-      var x = Math.random() * 256, y = Math.random() * 512, h = 12 + Math.random() * 46;
-      ctx.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255' : '120,126,132') + ',' + (0.03 + Math.random() * 0.05) + ')';
-      ctx.fillRect(x, y, 1, h);
-    }
-    // horizontal ring welds (the signature look)
-    ctx.strokeStyle = 'rgba(96,102,108,0.55)';
-    ctx.lineWidth = 1.5;
-    for (var yw = 30; yw < 512; yw += 36) {
-      ctx.beginPath(); ctx.moveTo(0, yw); ctx.lineTo(256, yw); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.beginPath(); ctx.moveTo(0, yw + 1.5); ctx.lineTo(256, yw + 1.5); ctx.stroke();
-      ctx.strokeStyle = 'rgba(96,102,108,0.55)';
-    }
-    // subtle vertical panel seams
-    ctx.strokeStyle = 'rgba(110,116,122,0.28)';
-    ctx.lineWidth = 1;
-    for (var xs = 32; xs < 256; xs += 64) {
-      ctx.beginPath(); ctx.moveTo(xs, 0); ctx.lineTo(xs, 512); ctx.stroke();
+    // each welded ring comes from its own roll of steel: tone varies ring by ring
+    for (var y = 0; y < H; y += RING) {
+      var v = 196 + Math.random() * 34 | 0;
+      ctx.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 5) + ')';
+      ctx.fillRect(0, y, W, RING);
+      for (var i = 0; i < 260; i++) {              // rolling marks run around
+        ctx.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255,' : '70,76,84,') + (0.02 + Math.random() * 0.06) + ')';
+        ctx.fillRect(Math.random() * W, y + Math.random() * RING, 40 + Math.random() * 260, 1);
+      }
+      ctx.fillStyle = 'rgba(52,56,62,0.75)'; ctx.fillRect(0, y, W, 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, y + 2, W, 1);
+      var xs = Math.random() * W;                  // one vertical seam per ring
+      ctx.fillStyle = 'rgba(60,64,70,0.55)'; ctx.fillRect(xs, y, 2, RING);
     }
     var tex = new THREE.CanvasTexture(cv);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
     texCache.hull = tex;
     return tex;
+  }
+
+  // Exhaust in vacuum: no flame tail, a faint blue bell that spreads at once.
+  function plume() {
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 2.6, 7, 40, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { power: { value: 0 } },
+      vertexShader: 'varying float h, f; void main(){ h = uv.y; vec4 p = modelViewMatrix * vec4(position,1.0);' +
+        ' f = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform float power; varying float h, f; void main(){' +
+        ' vec3 c = mix(vec3(0.16,0.30,0.95), vec3(1.0,0.78,0.62), pow(h, 5.0));' +
+        ' gl_FragColor = vec4(c * power * f * f * (0.10 * h + 1.1 * pow(h, 6.0)), 1.0); }'
+    }));
+    m.position.y = -3.6;
+    m.visible = false;
+    return m;
   }
 
   function buildStarshipHLS() {
     var g = new THREE.Group();
     var hullMat = new THREE.MeshStandardMaterial({
-      map: steelHullTexture(),
-      metalness: 0.85,
-      roughness: 0.32
+      map: steelHullTexture(), bumpMap: steelHullTexture(), bumpScale: 0.01,
+      metalness: 1, roughness: 0.24
     });
     var dark = matDark();
     var steel = matSteel();
@@ -727,10 +710,89 @@
       g.add(bell);
     }
 
+    g.add(g.userData.plume = plume());
     return g;
   }
 
+  // ============================================================================
+  // Dressing — a metal's colour is what it reflects, and space gives it nothing.
+  // Mostly black, with a warm source, a blue one (a planet's glow) and two thin
+  // strips: hulls get moving streaks instead of an even grey.
+  // ============================================================================
+  var envTex = null;
+  function spaceEnv(renderer) {
+    if (envTex) return envTex;
+    var s = new THREE.Scene();
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 d; float lobe(vec3 n, vec3 a, float p){ return pow(max(dot(n, normalize(a)), 0.0), p); }' +
+        ' void main(){ vec3 n = normalize(d); vec3 c = vec3(0.022,0.026,0.036);' +
+        ' c += vec3(1.0,0.86,0.68) * (3.2 * lobe(n, vec3(0.7,0.45,0.5), 14.0) + 1.6 * lobe(n, vec3(-0.8,0.3,-0.6), 20.0));' +
+        ' c += vec3(0.20,0.42,0.95) * (0.28 * lobe(n, vec3(-0.3,-0.8,0.4), 3.0));' +
+        ' c += vec3(0.75,0.85,1.0) * (1.3 * lobe(n, vec3(-0.75,0.1,0.65), 40.0) + 1.3 * lobe(n, vec3(0.6,-0.05,-0.8), 40.0));' +
+        ' gl_FragColor = vec4(c, 1.0);\n#include <encodings_fragment>\n}'
+    })));
+    var pm = new THREE.PMREMGenerator(renderer);
+    envTex = pm.fromScene(s).texture;
+    pm.dispose();
+    return envTex;
+  }
+
+  // NASA's models carry flat colours and no metal at all; the part each
+  // material covers was checked by false-colour render. [name, colour, metal, rough, texture]
+  var REAL = [
+    [/^lambert7SG/, 0xffffff, 0.55, 0.32, 'wing'],            // ISS solar wings
+    [/solarpanel-(\d|bak)/, 0xffffff, 0.2, 0.55, 'cells'],     // LRO array
+    [/^lambert4SG/, 0x16244a, 0.3, 0.45],                     // ISS Russian arrays
+    [/^soyuz_blinn4SG/, 0xf1f3f5, 0.1, 0.35, 'radiator'],     // ISS radiators
+    [/^lambert3SG/, 0x8d9096, 0.9, 0.42],                     // ISS truss
+    [/^apollohorns/, 0xb99a62, 0.9, 0.4],                     // ISS array masts
+    [/^(blinn|anisotropic|initialShading|lambert|soyuz|bended)/, 0xdcdad4, 0.35, 0.42], // ISS modules
+    [/gold|thermal|mainbox/i, 0xe0a13c, 1, 0.34],
+    [/bronze/i, 0xb98a55, 1, 0.38],
+    [/silver|dish|default/i, 0xd9dce0, 0.9, 0.35],
+    [/gr[ea]y/i, 0x6d7076, 0.8, 0.45]
+  ];
+  // The wings and radiators have no texture coordinates: lay them flat on the
+  // two longest sides of the part.
+  function planarUV(geo, size) {
+    geo.computeBoundingBox();
+    var e = geo.boundingBox.getSize(new THREE.Vector3()).toArray(), p = geo.attributes.position;
+    var ax = [0, 1, 2].sort(function (a, b) { return e[b] - e[a]; }), uv = new Float32Array(p.count * 2);
+    for (var i = 0; i < p.count; i++) {
+      var v = [p.getX(i), p.getY(i), p.getZ(i)];
+      uv[2 * i] = v[ax[0]] / size; uv[2 * i + 1] = v[ax[1]] / size;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+
+  function longest(geo) {
+    geo.computeBoundingBox();
+    return Math.max.apply(null, geo.boundingBox.getSize(new THREE.Vector3()).toArray());
+  }
+
+  function dress(renderer, obj) {
+    obj.traverse(function (o) {
+      var m = o.isMesh && o.material;
+      if (!m || !m.isMeshStandardMaterial) return;
+      var rule = m.name && REAL.filter(function (r) { return r[0].test(m.name); })[0];
+      if (rule && rule[4] && !o.geometry.attributes.uv) planarUV(o.geometry, longest(o.geometry) / { wing: 9, radiator: 14, cells: 2 }[rule[4]]);
+      if (m.userData.dressed) return;
+      m.userData.dressed = true;
+      if (rule) {
+        m.color.setHex(rule[1]); m.metalness = rule[2]; m.roughness = rule[3];
+        if (rule[4]) m.map = rule[4] === 'radiator' ? radiatorTexture() : solarCellTexture();
+      }
+      if (rule || !m.name) m.color.convertSRGBToLinear();
+      if (m.map) m.map.encoding = THREE.sRGBEncoding;
+      m.envMap = spaceEnv(renderer);
+      m.needsUpdate = true;
+    });
+  }
+
   window.Spacecraft = {
+    dress: dress,
     buildISS: buildISS,
     buildStarshipHLS: buildStarshipHLS,
     buildHWO: buildHWO,

@@ -1331,7 +1331,7 @@ function initMoonSurface() {
   // Starship HLS on the pad (ring-weld stainless model)
   const starshipGroup = Spacecraft.buildStarshipHLS();
   starshipGroup.position.set(-15, MoonMission.heightAt(-15, -20), -20);
-  starshipGroup.userData = { name: 'Starship', type: 'clickable', baseY: MoonMission.heightAt(-15, -20) };
+  Object.assign(starshipGroup.userData, { name: 'Starship', type: 'clickable', baseY: MoonMission.heightAt(-15, -20) });
   moonScene.add(starshipGroup);
   moonStarship = starshipGroup;
 
@@ -1621,95 +1621,8 @@ bodyData.forEach(d => {
     mesh = Spacecraft.buildISS();
 
   } else if (d.isLagrange) {
-    // Habitable Worlds Observatory - telescope design
-    const group = new THREE.Group();
-    
-    // Primary mirror (hexagonal segments style)
-    const mirrorGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.15, 6);
-    const mirrorMat = new THREE.MeshStandardMaterial({ 
-      color: 0xffd700, 
-      metalness: 0.95, 
-      roughness: 0.05,
-      emissive: 0x887700,
-      emissiveIntensity: 0.2
-    });
-    const mirror = new THREE.Mesh(mirrorGeo, mirrorMat);
-    mirror.rotation.x = Math.PI / 2;
-    mirror.position.z = -0.5;
-    group.add(mirror);
-    
-    // Secondary mirror
-    const secMirrorGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.08, 6);
-    const secMirror = new THREE.Mesh(secMirrorGeo, mirrorMat);
-    secMirror.rotation.x = Math.PI / 2;
-    secMirror.position.z = 1.5;
-    group.add(secMirror);
-    
-    // Support struts
-    const strutGeo = new THREE.CylinderGeometry(0.03, 0.03, 2, 8);
-    const strutMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.3 });
-    
-    for (let i = 0; i < 4; i++) {
-      const strut = new THREE.Mesh(strutGeo, strutMat);
-      const angle = (i / 4) * Math.PI * 2;
-      strut.position.x = Math.cos(angle) * 0.6;
-      strut.position.y = Math.sin(angle) * 0.6;
-      strut.position.z = 0.5;
-      group.add(strut);
-    }
-    
-    // Telescope body/bus
-    const bodyGeo = new THREE.BoxGeometry(0.8, 0.8, 1.5);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.7, roughness: 0.4 });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.z = -1.5;
-    group.add(body);
-    
-    // Sun shield (multi-layer)
-    const shieldGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.05, 6);
-    const shieldMat = new THREE.MeshStandardMaterial({ 
-      color: 0x8888aa, 
-      metalness: 0.6, 
-      roughness: 0.3,
-      transparent: true,
-      opacity: 0.9
-    });
-    
-    for (let i = 0; i < 3; i++) {
-      const shield = new THREE.Mesh(shieldGeo, shieldMat);
-      shield.rotation.x = Math.PI / 2;
-      shield.position.z = -2.5 - i * 0.3;
-      group.add(shield);
-    }
-    
-    // Solar panels
-    const panelGeo = new THREE.BoxGeometry(2, 0.03, 0.8);
-    const panelMat = new THREE.MeshStandardMaterial({ 
-      color: 0x1a3a5a, 
-      metalness: 0.7, 
-      roughness: 0.2,
-      emissive: 0x0a1f3a,
-      emissiveIntensity: 0.3
-    });
-    
-    const panel1 = new THREE.Mesh(panelGeo, panelMat);
-    panel1.position.set(-1.2, 0, -1.5);
-    group.add(panel1);
-    
-    const panel2 = new THREE.Mesh(panelGeo, panelMat);
-    panel2.position.set(1.2, 0, -1.5);
-    group.add(panel2);
-    
-    // High-gain antenna
-    const antennaGeo = new THREE.ConeGeometry(0.4, 0.3, 16);
-    const antenna = new THREE.Mesh(antennaGeo, strutMat);
-    antenna.position.set(0, 0, -3.5);
-    antenna.rotation.x = Math.PI;
-    group.add(antenna);
-    
-    group.userData = { name: d.name };
-    mesh = group;
-    
+    mesh = Spacecraft.buildHWO();
+
   } else if (d.isSpacecraft) {
     mesh = Spacecraft.buildStarshipHLS();
     mesh.scale.set(0.16, 0.16, 0.16);
@@ -1975,7 +1888,13 @@ if (!viperManualControl && !roverPOVMode) {
         starshipDirection = 1;
         starshipVerticalPos = 0;
       }
-      moonStarship.position.y = (moonStarship.userData.baseY || 0) + starshipVerticalPos;
+      // gentle at both ends, engines lit while it flies
+      const lift = starshipVerticalPos / 15, plume = moonStarship.userData.plume;
+      moonStarship.position.y = (moonStarship.userData.baseY || 0) + 15 * lift * lift * (3 - 2 * lift);
+      if (plume) {
+        plume.visible = lift > 0.002;
+        plume.material.uniforms.power.value = Math.min(1, lift * 12) * (0.92 + 0.08 * Math.random());
+      }
 
       // LRO flying overhead in circular orbit
       moonLROAngle += 0.008 * animationSpeed * frames;
@@ -2046,7 +1965,8 @@ if (!viperManualControl && !roverPOVMode) {
               b.mesh.position.x += Math.cos(orbitSpeed) * orbitRadius;
               b.mesh.position.z += Math.sin(orbitSpeed) * orbitRadius;
               
-              b.mesh.rotation.y += 0.001 * frames;
+              // shield to the Sun, mirror to deep space, turned a little so light grazes it
+              b.mesh.rotation.y = Math.PI / 2 - earthAngle + 0.5;
               
             } else if (b.onSurface) {
               const parentRadius = parentBody.mesh.geometry && parentBody.mesh.geometry.parameters 
