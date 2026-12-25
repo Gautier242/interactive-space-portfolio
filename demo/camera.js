@@ -254,7 +254,7 @@
   // the lit-side view shows its back. For these, frame the face instead,
   // in the object's own local space.
   const FACE = {
-    HWO: new THREE.Vector3(0, 0, 1),     // segmented primary faces +Z
+    HWO: new THREE.Vector3(0.75, 0.3, 1),   // sunlit flank, with the opening (+Z) in view
   };
 
   function heroPose(mesh, name) {

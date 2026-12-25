@@ -184,13 +184,40 @@
   }
 
   // ============================================================================
-  // HWO — 19-segment primary, off-axis secondary on a tower, layered sunshield.
+  // HWO — after the concept pictured on the project's own sheet: a foil barrel
+  // of hexagonal section, cut on a slant so its long lip shades the opening,
+  // with a segmented mirror at the bottom and arrays trailing behind.
   // Mirrors are silver, not gold: HWO is to observe in the ultraviolet, which
-  // gold absorbs. The final design is not chosen, so this is one plausible one.
+  // gold absorbs. The final design is not chosen.
   // ============================================================================
+  function foilBump() {
+    if (texCache.foil) return texCache.foil;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 512;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.lineCap = 'round';
+    // soft creases: each is a stack of widening faint strokes
+    for (var i = 0; i < 420; i++) {
+      var x = Math.random() * 512, y = Math.random() * 512, a = (Math.random() - 0.5) * 2.2, l = 12 + Math.random() * 60;
+      ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+      for (var w = 2; w < 14; w += 3) {
+        ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 6, y + Math.sin(a) * l * 0.5 - 6, x + Math.cos(a) * l, y + Math.sin(a) * l);
+        ctx.stroke();
+      }
+    }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return texCache.foil = tex;
+  }
+
   function buildHWO() {
     var g = new THREE.Group();
-    var steel = matSteel(), dark = matDark(), mli = matMLI();
+    var steel = matSteel(), dark = matDark();
     function add(geo, mat, x, y, z, rx) {
       var m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -204,71 +231,70 @@
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     }
 
+    // barrel: three foil skins on six booms
+    var HEX = [[0.68, 1], [1.24, 0], [0.68, -1], [-0.68, -1], [-1.24, 0], [-0.68, 1]], REAR = -1.8;
+    function lip(y) { return 1.45 - 1.05 * y; }
+    function foil(color, rough) {
+      return new THREE.MeshStandardMaterial({
+        color: color, metalness: 1, roughness: rough, side: THREE.DoubleSide, bumpMap: foilBump(), bumpScale: 0.009
+      });
+    }
+    var gold = foil(0xf0b93a, 0.36), amber = foil(0xb8741c, 0.42);
+    [1, 0.965, 0.93].forEach(function (f, layer) {
+      var pos = [], uv = [];
+      HEX.forEach(function (A, i) {
+        var B = HEX[(i + 1) % 6], za = lip(A[1]) - layer * 0.05, zb = lip(B[1]) - layer * 0.05;
+        var q = [[A, za, 0], [A, REAR, 0], [B, REAR, 1], [A, za, 0], [B, REAR, 1], [B, zb, 1]];
+        q.forEach(function (v) {
+          pos.push(v[0][0] * f, v[0][1] * f, v[1]);
+          uv.push(v[1] * 0.9 + i * 0.37, v[2] * 1.05 + i * 0.23);
+        });
+      });
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      add(geo, layer === 2 ? amber : gold, 0, 0, 0);
+    });
+    HEX.forEach(function (A, i) {
+      var B = HEX[(i + 1) % 6];
+      beam([A[0], A[1], lip(A[1]) + 0.02], [A[0], A[1], REAR - 0.12], 0.035, steel);
+      beam([A[0], A[1], REAR], [B[0], B[1], REAR], 0.05, dark);
+      beam([A[0] * 0.93, A[1] * 0.93, lip(A[1]) - 0.1], [B[0] * 0.93, B[1] * 0.93, lip(B[1]) - 0.1], 0.018, dark);
+    });
+    var end = new THREE.Shape(HEX.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
+    dark.side = THREE.DoubleSide;
+    add(new THREE.ShapeGeometry(end), dark, 0, 0, REAR);
+
     // primary: each hexagon is tilted to follow the bowl, so each one catches
     // a slightly different part of the sky
-    var R = 0.29, FOCUS = 7, seg = new THREE.CylinderGeometry(R * 0.972, R * 0.972, 0.035, 6);
+    var R = 0.2, FOCUS = 5, seg = new THREE.CylinderGeometry(R * 0.972, R * 0.972, 0.03, 6);
     seg.rotateX(Math.PI / 2);
-    var back = seg.clone().scale(1.02, 1.02, 2.4);
     var glass = new THREE.InstancedMesh(seg, new THREE.MeshStandardMaterial({ color: 0xeef2f7, metalness: 1, roughness: 0.06 }), 19);
-    var cells = new THREE.InstancedMesh(back, dark, 19);
     var o = new THREE.Object3D(), n = 0;
     for (var q = -2; q <= 2; q++) for (var r = -2; r <= 2; r++) {
       if (Math.abs(q + r) > 2) continue;
       var x = R * Math.sqrt(3) * (q + r / 2), y = R * 1.5 * r;
-      o.position.set(x, y, (x * x + y * y) / (4 * FOCUS) * 2);
-      o.lookAt(0, 0, FOCUS);
-      o.updateMatrix(); glass.setMatrixAt(n, o.matrix);
-      o.translateZ(-0.06);
-      o.updateMatrix(); cells.setMatrixAt(n++, o.matrix);
+      o.position.set(x, y, REAR + 0.35 + (x * x + y * y) / (2 * FOCUS));
+      o.lookAt(0, 0, REAR + FOCUS);
+      o.updateMatrix(); glass.setMatrixAt(n++, o.matrix);
     }
-    g.add(glass, cells);
+    g.add(glass);
 
-    // backplane truss
-    for (var k = 0; k < 6; k++) {
-      var a0 = k * Math.PI / 3, a1 = a0 + Math.PI / 3;
-      var p0 = [Math.cos(a0) * 1.05, Math.sin(a0) * 1.05, -0.1], p1 = [Math.cos(a1) * 1.05, Math.sin(a1) * 1.05, -0.1];
-      beam(p0, p1, 0.025, dark);
-      beam(p0, [Math.cos(a0) * 0.4, Math.sin(a0) * 0.4, -0.55], 0.025, dark);
-    }
-
-    // secondary mirror, clear of the light path, on a two-leg tower
-    beam([-0.5, -1.2, -0.05], [-0.1, -1.5, 2.1], 0.028, dark);
-    beam([0.5, -1.2, -0.05], [0.1, -1.5, 2.1], 0.028, dark);
-    beam([0, -1.75, 0], [0, -1.56, 2.1], 0.028, dark);
-    beam([0, -1.75, 0], [0, -1.2, -0.1], 0.028, dark);
-    var sec = add(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 32), glass.material, 0, -1.46, 2.12, Math.PI / 2 - 0.35);
-    var cap = add(new THREE.CylinderGeometry(0.19, 0.15, 0.16, 32), dark, 0, 0, 0);
-    cap.position.copy(sec.position).add(new THREE.Vector3(0, -0.035, 0.1));
-    cap.rotation.x = sec.rotation.x;
-
-    // instruments and spacecraft bus, in gold foil
-    add(new THREE.BoxGeometry(1.0, 1.0, 0.6), mli, 0, 0, -0.62);
-    add(new THREE.CylinderGeometry(0.42, 0.42, 0.4, 24), dark, 0, 0, -1.1, Math.PI / 2);
-    add(new THREE.BoxGeometry(1.1, 0.9, 0.5), mli, 0, 0, -1.95);
-
-    // five-layer sunshield: thin metallised film pulled taut between its tips
-    var film = new THREE.MeshStandardMaterial({
-      color: 0x57525f, metalness: 0.9, roughness: 0.42, side: THREE.DoubleSide,
-      bumpMap: mliTexture(), bumpScale: 0.006
-    });
-    var tips = [[0, 2.5], [1.75, 0.75], [1.75, -0.75], [0, -2.5], [-1.75, -0.75], [-1.75, 0.75]];
-    for (var l = 0; l < 5; l++) {
-      var f = 1 - l * 0.035, sh = new THREE.Shape();
-      sh.moveTo(tips[0][0] * f, tips[0][1] * f);
-      for (var t = 1; t <= 6; t++) {
-        var A = tips[t - 1], B = tips[t % 6];
-        sh.quadraticCurveTo((A[0] + B[0]) * 0.46 * f, (A[1] + B[1]) * 0.46 * f, B[0] * f, B[1] * f);
-      }
-      add(new THREE.ShapeGeometry(sh, 10), film, 0, 0, -1.62 + l * 0.075);
-    }
-    tips.forEach(function (T) { beam([0, 0, -1.68], [T[0], T[1], -1.64], 0.022, steel); });
-
-    // sunward side: solar array and antenna
-    [-1, 1].forEach(function (d) {
-      add(new THREE.BoxGeometry(1.2, 0.03, 0.7), matSolar(), d * 1.2, 0, -2.0, Math.PI / 2);
-    });
-    var dish = add(new THREE.SphereGeometry(0.3, 24, 8, 0, Math.PI * 2, 0, Math.PI / 3), matWhite(), 0, -0.1, -2.5, Math.PI / 2);
+    // spacecraft bus and antenna under the tail, radiators, solar arrays
+    add(new THREE.BoxGeometry(1.0, 0.5, 0.7), steel, 0, -0.85, REAR - 0.4);
+    beam([0, -1.05, REAR - 0.3], [0, -1.45, REAR - 0.1], 0.018, dark);
+    var dish = add(new THREE.SphereGeometry(0.2, 24, 8, 0, Math.PI * 2, 0, Math.PI / 3), matWhite(), 0, -1.6, REAR - 0.1);
     dish.material.side = THREE.DoubleSide;
+    var cells = matSolar();
+    [-1, 1].forEach(function (d) {
+      add(new THREE.BoxGeometry(0.62, 0.03, 1.0), dark, d * 0.36, -0.6, REAR - 1.2);
+      [0, 1].forEach(function (k) {
+        var p = add(new THREE.BoxGeometry(0.62, 0.025, 2.0), cells, d * (0.95 + k * 0.72), -0.7, REAR - 1.45);
+        p.rotation.z = d * 0.12;
+      });
+      beam([d * 0.4, -0.7, REAR - 0.55], [d * 2.0, -0.66, REAR - 0.55], 0.025, steel);
+    });
     return g;
   }
 

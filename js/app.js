@@ -1965,8 +1965,8 @@ if (!viperManualControl && !roverPOVMode) {
               b.mesh.position.x += Math.cos(orbitSpeed) * orbitRadius;
               b.mesh.position.z += Math.sin(orbitSpeed) * orbitRadius;
               
-              // shield to the Sun, mirror to deep space, turned a little so light grazes it
-              b.mesh.rotation.y = Math.PI / 2 - earthAngle + 0.5;
+              // opening away from the Sun, one flank turned so the light rakes the foil
+              b.mesh.rotation.y = Math.PI / 2 - earthAngle + 1.2;
               
             } else if (b.onSurface) {
               const parentRadius = parentBody.mesh.geometry && parentBody.mesh.geometry.parameters 
