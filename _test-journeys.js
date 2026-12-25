@@ -31,6 +31,12 @@ async function visit(browser, opts, mobile) {
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   assert.strictEqual(await p.evaluate(() => document.documentElement.classList.contains('mobile-device')), mobile);
 
+  // closing the card is not steering: the opening shot runs until a real gesture
+  const opening = () => p.evaluate(() => window.__framing.opening);
+  assert.strictEqual(await opening(), true, 'the opening shot survives the welcome card');
+  await p.keyboard.press('Shift');
+  assert.strictEqual(await opening(), false, 'the first gesture ends the opening shot');
+
   const ids = await p.$$eval('.pub-card', c => c.map(x => x.dataset.id));
   assert.deepStrictEqual([...ids].sort(), [...IDS].sort(), 'all nine projects are listed');
 

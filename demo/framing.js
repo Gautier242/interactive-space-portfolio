@@ -45,6 +45,7 @@
   let directing = true;
   const EVENTS = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
   const stop = () => {
+    if (document.querySelector('.wel-backdrop')) return;   // closing the welcome card is not steering
     directing = false;
     EVENTS.forEach(t => window.removeEventListener(t, stop, true));
   };
