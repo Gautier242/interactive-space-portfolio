@@ -24,6 +24,29 @@ async function open(browser, opts, query = '') {
 const detailOpen = p => p.waitForSelector('#detailView.active', { timeout: 15000 });
 const title = p => p.locator('#detailTitle').innerText();
 
+// On a phone the buttons share a small map with the landing site.
+async function phoneLanding(browser) {
+  const p = await open(browser, devices['iPhone 13']);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
+  await p.waitForTimeout(1500);
+  const seen = await p.evaluate(() => {
+    const left = document.getElementById('leftPanel'), dock = document.querySelector('.m-dock'), help = document.querySelector('.m-help');
+    const px = v => { v.project(moonCamera); return [(v.x + 1) / 2 * left.clientWidth, (1 - v.y) / 2 * left.clientHeight].map(Math.round); };
+    const at = o => px(o.getWorldPosition(new THREE.Vector3()));
+    // Starship hops: judge it standing on the ground.
+    const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0);
+    const foot = moonStarship.getWorldPosition(new THREE.Vector3()), nose = foot.clone().setY(new THREE.Box3().setFromObject(moonStarship).max.y - hop);
+    foot.y -= hop;
+    return { top: help.offsetTop + help.offsetHeight, bottom: dock.offsetTop, width: left.clientWidth, starship: px(foot), nose: px(nose), viper: at(moonViper), earth: at(moonEarth) };
+  });
+  for (const [x, y] of [seen.starship, seen.nose, seen.viper, seen.earth])
+    assert.ok(x > 0 && x < seen.width && y > seen.top && y < seen.bottom, 'landing is clear of the buttons: ' + JSON.stringify(seen));
+  await p.close();
+}
+
 async function visit(browser, opts, mobile) {
   const p = await open(browser, opts);
   assert.ok(await p.locator('.wel-card').isVisible(), 'welcome card is shown first');
@@ -166,6 +189,7 @@ async function nothingUnderThePanel(browser, width, height) {
   const checks = {
     'desktop visit': () => visit(browser, { viewport: { width: 1440, height: 900 } }, false),
     'phone visit': () => visit(browser, devices['iPhone 13'], true),
+    'phone landing clear of the buttons': () => phoneLanding(browser),
     'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
     'shared project links': () => deepLinks(browser, IDS),

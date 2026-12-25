@@ -1,5 +1,6 @@
-/* GLASS — the computer layout: the 3D map fills the window and the reading
- * panel floats over its right side. Loaded last. Phones keep mobile.css.
+/* GLASS — the 3D map is the page and the text floats over it. Loaded last.
+ * Computers: the map fills the window, the reading panel is on its right.
+ * Phones (end of file): same materials over the stops and dock of mobile.css.
  *
  * --cover is what the panel hides of the map; everything placed on the map
  * is laid out in the rest. app.js coveredWidth() centres the camera the same
@@ -133,4 +134,68 @@ html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHu
 
 @media (prefers-reduced-motion: reduce) {
   html:not(.mobile-device) .right { transition: none; }
+}
+
+/* ---- phones ------------------------------------------------------------- */
+/* No blur here: the sheet covers the map by 24px only, and a phone's graphics
+   chip has better things to do. */
+.mobile-device .header { border: 0; backdrop-filter: none; background: #050a16; }
+.mobile-device .header::before { display: none; }
+.mobile-device .header .links a { color: #fff; }
+.mobile-device .right { background: #0a1226; border: 0; }
+.mobile-device .m-split { position: relative; z-index: 13; background: #0a1226; border-color: transparent; }
+.mobile-device .right > .section-title {
+  padding: 6px 16px 8px; border: 0; background: none;
+  font-size: 19px; font-weight: 600; letter-spacing: -.02em; text-transform: none; color: #fff;
+}
+.mobile-device .text-size-label { display: none; }
+.mobile-device :is(.right > .section-title, .detail-header .text-size-controls) button {
+  width: 36px; height: 36px; border-radius: 50%; color: #fff;
+  border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .06);
+}
+.mobile-device .detail-view { background: #0a1226; }
+.mobile-device .detail-header { background: #0a1226; }
+.mobile-device .detail-close { width: 40px; height: 40px; border-radius: 50%; }
+.mobile-device .institution-title {
+  padding: 12px 6px 4px; margin: 0; border: 0; background: none; box-shadow: none;
+  font-weight: 500; letter-spacing: 0; color: #9fc0f0;
+}
+.mobile-device .pub-card {
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center;
+  padding: 8px 6px; margin: 0 0 4px;
+  border: 0; border-radius: 16px; background: none; box-shadow: none; transform: none;
+}
+.mobile-device .pub-card:is(.highlighted, :active) { background: rgba(255, 255, 255, .12); }
+.mobile-device .pub-image { float: none; margin: 0; width: 112px; max-width: none; border-radius: 10px; }
+.mobile-device .m-btn {
+  height: 38px; padding: 0 13px 0 10px; border-radius: 999px; color: #fff;
+  background: rgba(10, 18, 36, .72); border-color: rgba(255, 255, 255, .16); backdrop-filter: none;
+}
+.mobile-device .m-dock .controls {
+  padding: 4px; gap: 0; border-radius: 26px;
+  background: rgba(10, 18, 36, .72) !important; border: 1px solid rgba(255, 255, 255, .16);
+}
+.mobile-device .m-dock .controls button {
+  min-width: 42px; height: 40px; min-height: 40px; border: 0; border-radius: 999px;
+  background: none; backdrop-filter: none; color: #fff; font-size: 14px;
+}
+.mobile-device .m-dock .controls button.active { background: rgba(255, 255, 255, .2); }
+
+/* Upright, the map also runs under the title bar and the rounded sheet. The
+   width cap keeps it wider than tall: framing.js composes the opening for that. */
+@media (orientation: portrait) {
+  .mobile-device:not(.m-read) .app { margin-top: -52px; }
+  .mobile-device:not(.m-read) .header { background: linear-gradient(rgba(2, 5, 12, .8), rgba(2, 5, 12, 0)); }
+  .mobile-device:not(.m-full) .left { height: min(36vh + 76px, 98vw) !important; }
+  .mobile-device.m-text:not(.m-full) .left { height: calc(22vh + 76px) !important; }
+  .mobile-device:not(.m-read) .m-split { margin-top: -24px; border-radius: 24px 24px 0 0; border-top-color: rgba(255, 255, 255, .16); }
+  .mobile-device:not(.m-full) :is(.m-help, .m-expand) { top: 60px; }
+  .mobile-device:not(.m-full) .m-sheet { top: 104px; bottom: 32px; }
+  .mobile-device:not(.m-full) .m-dock { bottom: 34px; }
+  .mobile-device:not(.m-full) .rov-hint { top: 104px; }
+}
+/* Lying down, the map is narrower than the toolbar's full-size buttons. */
+@media (orientation: landscape) {
+  .mobile-device:not(.m-full) .m-dock .controls { padding-inline: 4px; gap: 0; }
+  .mobile-device:not(.m-full) .m-dock .controls button { min-width: 0; width: auto; padding-inline: 9px; }
 }

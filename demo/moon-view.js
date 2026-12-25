@@ -85,8 +85,15 @@
     // VIPER counts as its whole lap, not where it happens to be: framed on
     // the spot, it drove out of the shot or into the lens seconds later.
     const pts = [new THREE.Vector3(0, MoonMission.heightAt(0, 0), 0)], lap = [], tall = MoonMission.boulders.filter(b => b.r > 1);
-    if (typeof moonStarship !== 'undefined' && moonStarship)
-      pts.push(moonStarship.getWorldPosition(new THREE.Vector3()));
+    const nose = [];
+    if (typeof moonStarship !== 'undefined' && moonStarship) {
+      // It hops up and down: frame it standing, whatever the moment of arrival.
+      const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0);
+      const foot = moonStarship.getWorldPosition(new THREE.Vector3());
+      nose.push(foot.clone().setY(new THREE.Box3().setFromObject(moonStarship).max.y - hop));
+      foot.y -= hop;
+      pts.push(foot);
+    }
     for (let i = 0; i < 8; i++) {
       const x = Math.cos(i * Math.PI / 4) * VIPER_LOOP, z = Math.sin(i * Math.PI / 4) * VIPER_LOOP;
       lap.push(new THREE.Vector3(x, MoonMission.heightAt(x, z), z));
@@ -111,7 +118,7 @@
 
     // Must be in frame: the surface hardware and Earth. LRO is a bonus —
     // requiring it too over-constrains a portrait frame.
-    const targets = pts.concat(lap, [earth]);
+    const targets = pts.concat(nose, lap, [earth]);
     const probe = moonCamera.clone();
 
     const RIGHT = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toEarth).normalize();
@@ -134,6 +141,11 @@
 
     // share of the width behind the reading panel: only the rest is "in frame"
     const hid = coveredWidth() / leftPanel.clientWidth;
+    // and, on a phone, only the band between the top buttons and the toolbar
+    const help = document.querySelector('.m-help'), dock = document.querySelector('.m-dock');
+    const high = help && help.offsetHeight ? 1 - 2 * (help.offsetTop + help.offsetHeight) / leftPanel.clientHeight : 1;
+    const low = dock && dock.offsetHeight ? 1 - 2 * dock.offsetTop / leftPanel.clientHeight : -1;
+    const mid = (high + low) / 2, half = (high - low) / 2;
 
     function score(p) {
       probe.position.copy(p.pos);
@@ -143,7 +155,7 @@
       for (const t of targets) {
         const q = t.clone().project(probe);
         if (q.z > 1) return Infinity;
-        worst = Math.max(worst, Math.abs(q.x + hid) / (1 - hid), Math.abs(q.y));
+        worst = Math.max(worst, Math.abs(q.x + hid) / (1 - hid), Math.abs(q.y - mid) / half);
       }
       // Eye height is low: a boulder taller than a person hides the rover.
       const blocked = lap.filter(t => tall.some(b => {
