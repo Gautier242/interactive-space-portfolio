@@ -199,3 +199,15 @@ html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHu
   .mobile-device:not(.m-full) .m-dock .controls { padding-inline: 4px; gap: 0; }
   .mobile-device:not(.m-full) .m-dock .controls button { min-width: 0; width: auto; padding-inline: 9px; }
 }
+
+/* Projects by institution: every choice visible, nothing to scroll sideways. */
+.pub-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 22px 10px; flex: none; }
+.pub-filter button {
+  min-height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font: 500 14px/1 Inter, system-ui, sans-serif; color: #dce7f8;
+  border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .05);
+}
+.pub-filter button:hover { background: rgba(255, 255, 255, .12); }
+.pub-filter button[aria-pressed="true"] { background: #dce7f8; border-color: #dce7f8; color: #0a1226; }
+.mobile-device .pub-filter { padding: 0 16px 8px; gap: 5px; }
+.mobile-device .pub-filter button { min-height: 40px; padding: 0 9px; }

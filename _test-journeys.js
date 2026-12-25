@@ -71,6 +71,13 @@ async function visit(browser, opts, mobile) {
   const ids = await p.$$eval('.pub-card', c => c.map(x => x.dataset.id));
   assert.deepStrictEqual([...ids].sort(), [...IDS].sort(), 'all nine projects are listed');
 
+  // the list narrows to one institution and comes back
+  const listed = () => p.$$eval('.pub-card', c => c.filter(x => x.offsetHeight).map(x => x.dataset.id).sort().join());
+  await p.click('.pub-filter button:text-is("NASA JPL")', { timeout: 3000 });
+  assert.strictEqual(await listed(), 'hwo,rover,swot', 'only the JPL projects are left');
+  await p.click('.pub-filter button:text-is("All")');
+  assert.strictEqual(await listed(), [...IDS].sort().join(), 'All brings every project back');
+
   // the planets move
   const angle = () => p.evaluate(() => bodies.Earth.angle);
   const a0 = await angle();

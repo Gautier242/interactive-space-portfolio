@@ -272,6 +272,32 @@ function groupPublications() {
   return grouped;
 }
 
+// Short names for the filter; an institution missing here shows its full name.
+const INST_SHORT = {
+  'MASSACHUSETTS INSTITUTE OF TECHNOLOGY': 'MIT',
+  'NASA JET PROPULSION LABORATORY': 'NASA JPL',
+  'FRONTIER DEVELOPMENT LAB (FDL)': 'FDL',
+  'EUROPEAN SPACE AGENCY - EUROPEAN ASTRONAUT CENTER': 'ESA',
+  'INTERNATIONAL SPACE UNIVERSITY (ISU)': 'ISU',
+};
+
+// One button per institution found in PUBS, so a new project files itself.
+function renderFilter() {
+  const bar = document.getElementById('pubFilter'), list = document.getElementById('pubsList');
+  ['All', ...Object.keys(groupPublications())].forEach(inst => {
+    const b = document.createElement('button');
+    b.textContent = INST_SHORT[inst] || inst;
+    b.title = inst === 'All' ? 'All projects' : inst;
+    b.setAttribute('aria-pressed', inst === 'All');
+    b.addEventListener('click', () => {
+      for (const o of bar.children) o.setAttribute('aria-pressed', o === b);
+      for (const g of list.children) g.hidden = inst !== 'All' && g.dataset.inst !== inst;
+      list.scrollTop = 0;
+    });
+    bar.appendChild(b);
+  });
+}
+
 function renderPublications() {
   let firstTwo = 0;   // the two figures in view on arrival load at once, the rest in stage 3
   const pubsList = document.getElementById('pubsList');
@@ -282,6 +308,7 @@ function renderPublications() {
   Object.entries(grouped).forEach(([institution, pubs]) => {
     const instDiv = document.createElement('div');
     instDiv.className = 'institution-group';
+    instDiv.dataset.inst = institution;
     
     const instTitle = document.createElement('div');
     instTitle.className = 'institution-title';
@@ -2945,6 +2972,7 @@ document.addEventListener('keyup', e => {
 
 
 renderPublications();
+renderFilter();
 
 // Load stage 3 (order in planets-real.js): the figures further down the list
 // load once the coarse solar system is in, or as soon as the list is
