@@ -193,10 +193,6 @@ html:not(.mobile-device) .pub-desc {
   position: absolute; top: 12px; right: 133px; z-index: 62;
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
 }
-/* a narrow panel (a project open at 26%) keeps the icon only, clear of
-   How to explore on the left (layout.js sets .narrow) */
-.map-layout.narrow .map-full span { display: none; }
-.map-layout.narrow .map-full { padding: 0 8px; }
 .map-btn {
   display: flex; align-items: center; gap: 7px;
   height: 28px; padding: 0 11px 0 9px; border-radius: 999px;
@@ -211,12 +207,6 @@ html:not(.mobile-device) .pub-desc {
 .map-btn:hover { color: #fff; border-color: #9ec9ff; background: rgba(158, 201, 255, .18); }
 .map-btn:focus-visible { outline: 2px solid #9ec9ff; outline-offset: 2px; }
 .map-btn[hidden] { display: none; }
-/* Reset panel sizes only shows once the divider has been moved: make it obvious */
-.map-reset { color: #ffd27f; border-color: rgba(255, 210, 127, .55); }
-.map-reset:hover { color: #fff; border-color: #ffd27f; background: rgba(255, 210, 127, .16); }
-/* while driving, Reset panel sizes drops below the mission readout
-   (64 + 143 px tall) instead of covering it; Full screen stays put */
-.left:has(#missionHud.visible) .map-reset { margin-top: 179px; }
 
 /* ---- 5. full screen: project card on hover, signature (layout.js) -------- */
 .fs-card, .fs-sign { display: none; }

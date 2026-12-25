@@ -68,45 +68,6 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Neural Network Background - Static MLP-style */
-.neural-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  opacity: 0.25;
-  z-index: 1;
-  /* Set display to 'none' to disable neural network background */
-  display: block;
-}
-.neural-node {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  background: rgba(158, 201, 255, 0.9);
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(158, 201, 255, 0.7);
-}
-.neural-line {
-  position: absolute;
-  height: 2px;
-  background: rgba(158, 201, 255, 0.4);
-  transform-origin: left center;
-  opacity: 0.5;
-  /* position: absolute;
-  height: 2px;
-  background: repeating-linear-gradient(
-    to right,
-    rgba(158, 201, 255, 0.4) 0px,
-    rgba(158, 201, 255, 0.4) 4px,
-    transparent 4px,
-    transparent 8px
-  );
-  transform-origin: left center; */
-}
-
 .header {
   display: flex;
   gap: 12px;
@@ -173,35 +134,6 @@ a:hover {
   background: #000;
   overflow: hidden;
   transition: flex 0.3s ease;
-}
-.resizer {
-  width: 12px;
-  background: rgba(158, 201, 255, 0.15);
-  cursor: col-resize;
-  position: relative;
-  z-index: 50;
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px solid rgba(158, 201, 255, 0.2);
-  border-right: 1px solid rgba(158, 201, 255, 0.2);
-}
-.resizer:hover {
-  background: rgba(158, 201, 255, 0.35);
-  width: 14px;
-}
-.resizer::before {
-  content: '⋮⋮';
-  position: absolute;
-  color: rgba(158, 201, 255, 0.6);
-  font-size: 18px;
-  font-weight: bold;
-  letter-spacing: -1px;
-}
-.resizer:hover::before {
-  color: rgba(158, 201, 255, 1);
-  letter-spacing: 0px;
 }
 .right {
   flex: 1;
@@ -839,10 +771,6 @@ a:hover {
   display: none;
 }
 
-.mobile-device .resizer {
-  display: none;
-}
-
 /* Mobile Controls - Finger-friendly buttons - Only show when expanded */
 .mobile-device .controls {
   bottom: 12px;
@@ -1412,15 +1340,6 @@ a:hover {
     max-height: none;
     height: auto;
     overflow-y: auto;
-  }
-
-  /* thin divider between the panels, matching desktop (no drag needed) */
-  .mobile-device .resizer {
-    display: block;
-    flex: 0 0 2px;
-    width: 2px;
-    background: rgba(158, 201, 255, 0.25);
-    cursor: default;
   }
 
   /* controls back to their normal always-visible state in the left panel */

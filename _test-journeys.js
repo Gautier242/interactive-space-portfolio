@@ -99,18 +99,83 @@ async function deepLinks(browser, ids) {
   }
 }
 
+// The reading panel floats over the map: it must never sit on a control, and
+// what the camera looks at must stay in the middle of the part left visible.
+async function nothingUnderThePanel(browser, width, height) {
+  const p = await open(browser, { viewport: { width, height } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.keyboard.press('Shift');
+  const clear = async (state, wanted) => {
+    await p.waitForTimeout(700);
+    const hidden = await p.evaluate(sel => {
+      const panel = document.querySelector('.right').getBoundingClientRect();
+      return sel.filter(s => {
+        const el = document.querySelector(s), r = el && el.getBoundingClientRect();
+        if (!r || !r.width) return true;
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true;
+        if (r.right > panel.left && r.left < panel.right && r.bottom > panel.top && r.top < panel.bottom) return true;
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return getComputedStyle(el).pointerEvents !== 'none' && !(top && (el.contains(top) || top.contains(el)));
+      });
+    }, wanted);
+    assert.deepStrictEqual(hidden, [], state + ' at ' + width + ' px: covered or off screen');
+  };
+  const map = ['#btnReset', '#btnPause', '#btnSpeed', '#btnPan', '.t3-replay', '.map-full', '.obj-toggle'];
+  const floats = await p.evaluate(() => document.getElementById('leftPanel').clientWidth === innerWidth);
+  assert.ok(floats, 'the map fills the window behind the panel');
+  await clear('list', map);
+
+  await p.click('#btnReset');
+  await p.waitForTimeout(4000);
+  const off = await p.evaluate(() => {
+    // what the camera aims at: the opening shot sets the Sun itself off-centre
+    const v = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(50).add(camera.position).project(camera);
+    const free = document.querySelector('.right').getBoundingClientRect().left;
+    return (v.x + 1) / 2 * document.getElementById('leftPanel').clientWidth - free / 2;
+  });
+  assert.ok(Math.abs(off) < 5, 'the shot is centred in the free area, off by ' + Math.round(off) + ' px');
+
+  await p.locator('.pub-card[data-id="swot"] .pub-title').click();
+  await detailOpen(p);
+  await clear('project open', map);
+
+  await p.evaluate(() => hideDetail());
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForFunction(() => !!moonViper, null, { timeout: 15000 });
+  await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
+  await p.waitForTimeout(1500);
+  const landed = await p.evaluate(() => {
+    const free = document.querySelector('.right').getBoundingClientRect().left, w = document.getElementById('leftPanel').clientWidth;
+    const at = o => Math.round((o.getWorldPosition(new THREE.Vector3()).project(moonCamera).x + 1) / 2 * w);
+    return { free, starship: at(moonStarship), viper: at(moonViper), earth: at(moonEarth), lap: [0, 1, 2, 3].map(i => at({ getWorldPosition: v => v.set(Math.cos(i * Math.PI / 2) * VIPER_LOOP, 0, Math.sin(i * Math.PI / 2) * VIPER_LOOP) })) };
+  });
+  for (const x of [landed.starship, landed.viper, landed.earth, ...landed.lap])
+    assert.ok(x > 20 && x < landed.free - 20, 'landing shows Starship, Earth and the whole VIPER lap: ' + JSON.stringify(landed));
+  await p.evaluate(() => enterRoverMode());
+  // no arrow buttons here: a computer drives with the keyboard
+  await p.waitForSelector('#missionIntro', { state: 'hidden', timeout: 15000 }).catch(() => {});
+  await clear('driving VIPER', ['#btnReset', '#missionHud', '#missionExit']);
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
     'desktop visit': () => visit(browser, { viewport: { width: 1440, height: 900 } }, false),
     'phone visit': () => visit(browser, devices['iPhone 13'], true),
+    'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
+    'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;
-  await Promise.all(Object.entries(checks).map(async ([name, fn]) => {
+  // one at a time: the driving pace is measured, and parallel 3D pages starve each other
+  for (const [name, fn] of Object.entries(checks)) {
     try { await fn(); console.log('ok - ' + name); }
     catch (e) { failed++; console.log('FAILED - ' + name + '\n' + e.message.slice(0, 600)); }
-  }));
+  }
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

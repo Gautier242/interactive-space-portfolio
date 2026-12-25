@@ -21,22 +21,26 @@ function extract(name) {
   }
   assert.fail(`${name} has no closing brace`);
 }
-const fnSrc = extract('fitCameras') + extract('onWindowResize');
+const fnSrc = extract('pixelDensity') + extract('fitCameras') + extract('onWindowResize');
 
 function run(w, h, isMobileDevice) {
-  const camera = { aspect: 1, updateProjectionMatrix() { this.updated = this.aspect; } };
+  const camera = { aspect: 1, updateProjectionMatrix() { this.updated = this.aspect; },
+    setViewOffset() {}, clearViewOffset() {} };
   const sizes = [];
   const sandbox = {
     leftPanel: { clientWidth: w, clientHeight: h },
     camera,
     isMobileDevice,
-    renderer: { setSize: (...a) => sizes.push(a), domElement: { style: {} } },
+    window: { devicePixelRatio: 2 },
+    renderer: { setPixelRatio(r) { this.ratio = r; }, setSize: (...a) => sizes.push(a), domElement: { style: {} } },
     moonRenderer: null,
     moonCamera: null,
+    coveredWidth: () => 0,
+    sceneShift: 0,
   };
   const keys = Object.keys(sandbox);
   new Function(...keys, fnSrc + '; onWindowResize();')(...keys.map(k => sandbox[k]));
-  return { camera, sizes };
+  return { camera, sizes, ratio: sandbox.renderer.ratio };
 }
 
 for (const mobile of [false, true]) {
@@ -57,6 +61,15 @@ for (const mobile of [false, true]) {
   assert.strictEqual(normal.camera.aspect, 800 / 600, 'normal resize still applies');
   assert.deepStrictEqual(normal.sizes, [mobile ? [800, 600] : [800, 600, false]],
     'renderer resized normally');
+  assert.strictEqual(normal.ratio, mobile ? 1.5 : 2, 'a small map keeps the full density');
+}
+
+// A full-window map must not draw more pixels than an ordinary graphics chip
+// can fill at 50 images/s, nor drop below one pixel per screen point.
+for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]]) {
+  const { ratio } = run(w, h, false);
+  assert.ok(ratio >= 1 && (ratio === 1 || w * h * ratio * ratio <= 3.7e6),
+    `${w}x${h} draws ${(w * h * ratio * ratio / 1e6).toFixed(1)} million pixels`);
 }
 
 console.log('ok - onWindowResize survives a hidden panel and still resizes normally');

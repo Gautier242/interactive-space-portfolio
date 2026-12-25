@@ -450,39 +450,6 @@
 /* A phone set to "Desktop site" loses .mobile-device entirely. It still gets
    these, so the divider is grabbable and the hit targets are finger-sized. */
 @media (pointer: coarse) {
-  .resizer {
-    width: 14px;
-    touch-action: none;          /* required, or the browser scrolls instead */
-    background: rgba(158, 201, 255, .10);
-  }
-  .resizer::after {
-    content: '';
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: 3px; height: 40px;
-    border-radius: 2px;
-    background: rgba(158, 201, 255, .5);
-  }
-  /* A phone on "Desktop site" lays out at ~980px and scales that onto a
-     ~393px screen, so the 14px strip above lands as 5.6 PHYSICAL pixels -
-     the reason the divider is almost impossible to catch with a thumb. The
-     answer is a bigger target, not a fatter line: stretch the ::before box
-     15px past each edge so the grab area is ~44px to a finger, while what
-     you SEE stays the 14px strip. Pointer events on it bubble to .resizer,
-     which owns the drag.
-     Note what is deliberately NOT declared here: `content`. main.css:194
-     puts the visible grip glyph in this same pseudo-element, and redeclaring
-     content would erase it on every coarse-pointer device. Only the box is
-     touched, and the flex centring puts the glyph back where the auto
-     position had it, so nothing looks different. */
-  .resizer::before {
-    top: 0; bottom: 0;
-    left: -15px; right: -15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
   .controls button { min-height: 34px; }
 }
 
@@ -586,11 +553,6 @@
   .mobile-device:not(.m-full) .m-split-b { width: 28px; height: 46px; }
   .mobile-device:not(.m-full) .m-split-b svg { transform: rotate(-90deg); }
   .mobile-device:not(.m-full) .m-split-grip { width: 3px; height: 34px; }
-
-  /* main.css's landscape block shows .resizer as a 2px line but never gives
-     it an order, so it defaults to 0 and renders BEFORE the map. The chevron
-     is the divider in this layout; the line is redundant either way. */
-  .mobile-device .resizer { display: none !important; }
 }
 
 /* the Classic Portfolio pill is an icon here like every other header link */

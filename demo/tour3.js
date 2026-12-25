@@ -68,8 +68,8 @@
     const key = shift ? `${w}x${h}@${shift.toFixed(1)}` : '';
     if (key === lastKey) return;
     lastKey = key;
-    if (shift && w && h) camera.setViewOffset(w, h, 0, -shift, w, h);
-    else camera.clearViewOffset();
+    sceneShift = shift;
+    fitCameras();
   }
 
   replay.addEventListener('click', e => {
@@ -80,32 +80,6 @@
     }
     if (typeof toggleHelp === 'function') toggleHelp();
   });
-
-  // The toolbar scales with the map, as its picture in the legend does. At
-  // the default split (504 px map on a 1440 px screen) it is 368 px wide,
-  // 73% of the map; keep that share as the divider or the window moves,
-  // within 0.6x-1.3x so it never gets unreadable or oversized. Desktop only:
-  // the phone bar is its own dock.
-  const bar = panel.querySelector('.controls');
-  if (bar && !document.documentElement.classList.contains('mobile-device')) {
-    bar.style.transformOrigin = '50% 100%';
-    // main.css centres the bar with transform: translateX(-50%). The scale
-    // property is applied AFTER transform, around the box's own centre, so
-    // it shrank that -50% shift too and walked the bar off-centre by
-    // 184 * (1 - k) px: 48 px with a publication open, 73 px on a narrow
-    // map. The translate property is applied BEFORE scale, so the same
-    // centring expressed there stays exact at any scale.
-    bar.style.transform = 'none';
-    bar.style.translate = '-50% 0';
-    const fit = () => {
-      const w = bar.offsetWidth;            // layout width, unaffected by scale
-      if (!w) return;
-      const k = Math.min(1.3, Math.max(0.6, panel.clientWidth * 0.73 / w));
-      bar.style.scale = k.toFixed(3);
-    };
-    new ResizeObserver(fit).observe(panel);
-    fit();
-  }
 
   // The legend no longer opens by itself: the welcome card (welcome.js)
   // greets the visitor, then makes this button pulse until it is used.

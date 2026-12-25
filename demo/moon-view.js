@@ -82,14 +82,16 @@
     // Anchor on the hardware that is actually ON the ground. LRO orbits 30
     // units overhead, and including it in the centroid dragged the standpoint
     // off the surface cluster entirely — Starship ended up 53° out of frame.
-    const pts = [];
-    [typeof moonStarship !== 'undefined' && moonStarship,
-     typeof moonViper !== 'undefined' && moonViper].forEach(o => {
-      if (o) pts.push(o.getWorldPosition(new THREE.Vector3()));
-    });
-    const site = pts.length
-      ? pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length)
-      : new THREE.Vector3(-10, 0, -18);
+    // VIPER counts as its whole lap, not where it happens to be: framed on
+    // the spot, it drove out of the shot or into the lens seconds later.
+    const pts = [new THREE.Vector3(0, MoonMission.heightAt(0, 0), 0)], lap = [], tall = MoonMission.boulders.filter(b => b.r > 1);
+    if (typeof moonStarship !== 'undefined' && moonStarship)
+      pts.push(moonStarship.getWorldPosition(new THREE.Vector3()));
+    for (let i = 0; i < 8; i++) {
+      const x = Math.cos(i * Math.PI / 4) * VIPER_LOOP, z = Math.sin(i * Math.PI / 4) * VIPER_LOOP;
+      lap.push(new THREE.Vector3(x, MoonMission.heightAt(x, z), z));
+    }
+    const site = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
 
     // horizontal direction from the site toward Earth
     const toEarth = earth.clone().sub(site); toEarth.y = 0; toEarth.normalize();
@@ -109,7 +111,7 @@
 
     // Must be in frame: the surface hardware and Earth. LRO is a bonus —
     // requiring it too over-constrains a portrait frame.
-    const targets = pts.concat([earth]);
+    const targets = pts.concat(lap, [earth]);
     const probe = moonCamera.clone();
 
     const RIGHT = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toEarth).normalize();
@@ -130,6 +132,9 @@
       return { pos, aim: pos.clone().addScaledVector(aimDir, 150) };
     }
 
+    // share of the width behind the reading panel: only the rest is "in frame"
+    const hid = coveredWidth() / leftPanel.clientWidth;
+
     function score(p) {
       probe.position.copy(p.pos);
       probe.lookAt(p.aim);
@@ -138,9 +143,17 @@
       for (const t of targets) {
         const q = t.clone().project(probe);
         if (q.z > 1) return Infinity;
-        worst = Math.max(worst, Math.abs(q.x), Math.abs(q.y));
+        worst = Math.max(worst, Math.abs(q.x + hid) / (1 - hid), Math.abs(q.y));
       }
-      return worst;   // < 1 means everything is inside the frame
+      // Eye height is low: a boulder taller than a person hides the rover.
+      const blocked = lap.filter(t => tall.some(b => {
+        const dx = t.x - p.pos.x, dz = t.z - p.pos.z;
+        const k = Math.max(0, Math.min(1, ((b.x - p.pos.x) * dx + (b.z - p.pos.z) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(p.pos.x + k * dx - b.x, p.pos.z + k * dz - b.z) < b.r;
+      })).length;
+      // Passing behind a rock for a quarter of the lap is fine: demanding a
+      // clear view all along pushes the camera back until everything is a speck.
+      return worst + Math.max(0, blocked - 2);   // < 1 means everything is in frame
     }
 
     // Closest acceptable pose, not the best-scoring one: scoring on smallest
@@ -149,7 +162,7 @@
     let best = null, fallback = null, fallbackScore = Infinity;
     outer:
     for (let back = 26; back <= 150; back += 4) {
-      for (let lat = 0; lat <= 60; lat += 6) {
+      for (let lat = -60; lat <= 60; lat += 6) {
         for (let tiltDeg = -12; tiltDeg <= 8; tiltDeg += 2) {
           const p = poseFor(back, lat, tiltDeg * Math.PI / 180);
           const s = score(p);

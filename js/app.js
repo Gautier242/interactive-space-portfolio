@@ -76,64 +76,6 @@ if (isMobileDevice) {
   });
 }
 
-// Static Neural Network Background (MLP-style)
-function createStaticNeuralNetwork(containerId, layers = [6, 8, 6, 4]) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-  
-  const width = container.offsetWidth;
-  const height = container.offsetHeight;
-  const nodes = [];
-  
-  const layerSpacing = width / (layers.length + 1);
-  
-  layers.forEach((nodeCount, layerIndex) => {
-    const x = layerSpacing * (layerIndex + 1);
-    const nodeSpacing = height / (nodeCount + 1);
-    
-    for (let i = 0; i < nodeCount; i++) {
-      const y = nodeSpacing * (i + 1);
-      
-      const node = document.createElement('div');
-      node.className = 'neural-node';
-      node.style.left = x + 'px';
-      node.style.top = y + 'px';
-      container.appendChild(node);
-      
-      nodes.push({ x, y, layer: layerIndex });
-    }
-  });
-  
-  // Connect nodes between adjacent layers
-  for (let i = 0; i < nodes.length; i++) {
-    const node1 = nodes[i];
-    for (let j = i + 1; j < nodes.length; j++) {
-      const node2 = nodes[j];
-      
-      if (node2.layer === node1.layer + 1) {
-        const distance = Math.sqrt(
-          Math.pow(node2.x - node1.x, 2) +
-          Math.pow(node2.y - node1.y, 2)
-        );
-        
-        const line = document.createElement('div');
-        line.className = 'neural-line';
-        const angle = Math.atan2(node2.y - node1.y, node2.x - node1.x);
-        line.style.left = node1.x + 'px';
-        line.style.top = node1.y + 'px';
-        line.style.width = distance + 'px';
-        line.style.transform = `rotate(${angle}rad)`;
-        container.appendChild(line);
-      }
-    }
-  }
-}
-
-setTimeout(() => {
-  createStaticNeuralNetwork('headerNeural', [1, 2, 3, 4, 4, 3, 2, 1]);
-  createStaticNeuralNetwork('rightNeural', [4, 5, 8, 6, 4]);
-  // createStaticNeuralNetwork('detailNeural', [3, 5, 7, 5, 3]);
-}, 100);
 
 // PUBLICATION DATA - CUSTOMIZE HERE
 const PUBS = [
@@ -363,7 +305,7 @@ function renderPublications() {
         <div class="pub-image">
           <img ${firstTwo++ < 2
               ? `src="${pub.img}" srcset="${window.imgSrcset(pub.img)}" fetchpriority="high"`
-              : `data-src="${pub.img}" data-srcset="${window.imgSrcset(pub.img)}"`} sizes="(max-width: 900px) 100vw, (max-width: 1200px) 200px, 250px" alt="${pub.title}" onerror="this.onerror=null;this.srcset='';this.src=window.PLACEHOLDER_IMG"/>
+              : `data-src="${pub.img}" data-srcset="${window.imgSrcset(pub.img)}"`} sizes="(max-width: 900px) 100vw, 120px" alt="${pub.title}" onerror="this.onerror=null;this.srcset='';this.src=window.PLACEHOLDER_IMG"/>
         </div>
         <div class="pub-content">
           <div class="pub-header">
@@ -574,30 +516,6 @@ function showDetail(item) {
   detailLinks.classList.add('pub-chips');
   setProjectParam(item.id);
   
-  // Shrink left panel to 30% when showing detail.
-  // Desktop only. `flex: 0 0 30%` means 30% of the WIDTH in the desktop row
-  // layout, but mobile stacks the panels in a column, where flex-basis is the
-  // HEIGHT — resolved against an auto-height parent it falls back to the
-  // content size, i.e. whatever pixel height renderer.setSize last wrote onto
-  // the canvas. After a full-screen map that is 100vh, so opening a
-  // publication left the map filling the screen with no way back.
-  const leftPanel = document.getElementById('leftPanel');
-  // not once the visitor has set the split by dragging the divider (layout.js)
-  if (leftPanel && !isMobileDevice && !window.__layout.pinned) {
-    leftPanel.style.flex = '0 0 30%';
-    updateImageSizes(70);
-    // Call resize multiple times during transition to prevent black band
-    requestAnimationFrame(() => {
-      onWindowResize();
-      setTimeout(() => onWindowResize(), 50);
-      setTimeout(() => onWindowResize(), 100);
-      setTimeout(() => onWindowResize(), 150);
-      setTimeout(() => onWindowResize(), 200);
-      setTimeout(() => onWindowResize(), 300);
-      setTimeout(() => onWindowResize(), 350);
-    });
-  }
-  
   detailView.classList.add('active');
 }
 
@@ -675,23 +593,6 @@ function hideDetail() {
         setTimeout(() => onWindowResize(), 50);
         setTimeout(() => onWindowResize(), 100);
       }
-    }
-  } else {
-    // Desktop: Restore left panel to 45% when closing detail
-    const leftPanel = document.getElementById('leftPanel');
-    if (leftPanel && !isMobileDevice && !window.__layout.pinned) {
-      leftPanel.style.flex = '0 0 35%';
-      updateImageSizes(55);
-      // Call resize multiple times during transition to prevent black band
-      requestAnimationFrame(() => {
-        onWindowResize();
-        setTimeout(() => onWindowResize(), 50);
-        setTimeout(() => onWindowResize(), 100);
-        setTimeout(() => onWindowResize(), 150);
-        setTimeout(() => onWindowResize(), 200);
-        setTimeout(() => onWindowResize(), 300);
-        setTimeout(() => onWindowResize(), 350);
-      });
     }
   }
   
@@ -773,93 +674,7 @@ function getCurrentViewTarget() {
   return camera.position.clone().add(direction.multiplyScalar(distance));
 }
 
-// Resizable panels - disabled on mobile
-const resizer = document.getElementById('resizer');
 const leftPanel = document.getElementById('leftPanel');
-let isResizing = false;
-
-if (!isMobileDevice && resizer) {
-  // Pointer events, not mouse events: a phone set to "Desktop site" gets this
-  // layout (the UA sniff above is false there) but never emits mousedown/
-  // mousemove during a touch drag, so the divider could not be moved at all.
-  // pointerdown covers mouse, touch and pen identically.
-  // A TOUCH drag gets the live treatment below; a mouse takes the original
-  // path unchanged, so the laptop behaves exactly as it always has.
-  //
-  // Two things made the divider feel dead under a finger:
-  //
-  // 1. `.left` carries `transition: flex 0.3s ease` (main.css:175). Every
-  //    move event starts a fresh 300ms ease toward the new width and the
-  //    next event restarts it, so the bar is forever animating toward where
-  //    the finger WAS, never where it is. A mouse fires often enough to hide
-  //    this; a touch drag does not. It is the same transition that made a
-  //    divider drag look completely broken under a headless probe.
-  // 2. The panel therefore keeps resizing for 300ms AFTER the last move, and
-  //    cinematic.js:167 has a ResizeObserver on #leftPanel that reallocates
-  //    the composer and five bloom mip levels on every frame it changes.
-  //    Dropping the transition ends that tail as well as the lag.
-  //
-  // What stays per-event is one style write, which is what makes the bar
-  // track the finger. What moves to one-per-frame is the expensive pair:
-  // renderer.setSize() reallocates the drawing buffer, and updateImageSizes()
-  // re-queries every .pub-image and writes two styles to each.
-  let liveDrag = false;
-  let dragRaf = 0;
-  let dragPct = 0;
-  // Every pointer type now takes the live path. The mouse used to keep the
-  // original one (flex transition on, a full onWindowResize per move event),
-  // and that is what lagged on a laptop: each move restarted the 0.3 s ease,
-  // so the panel kept resizing for 300 ms after the hand stopped, and every
-  // one of those frames reallocated the GPU buffers. The canvas itself is no
-  // longer resized here: the ResizeObserver's panelResized() fits the camera
-  // each frame and reallocates once the drag settles.
-  const dragFrame = () => {
-    dragRaf = 0;
-    updateImageSizes(100 - dragPct);
-  };
-
-  resizer.addEventListener('pointerdown', e => {
-    isResizing = true;
-    liveDrag = true;
-    leftPanel.style.transition = 'none';
-    document.body.style.cursor = 'col-resize';
-    // capture keeps the drag alive if the finger slides off the 12px strip.
-    // It throws if the pointer is already gone, which must not abort the drag.
-    try { resizer.setPointerCapture(e.pointerId); } catch (_) {}
-    e.preventDefault();
-  });
-
-  document.addEventListener('pointermove', e => {
-    if (!isResizing) return;
-    e.preventDefault();
-    const newWidth = (e.clientX / window.innerWidth) * 100;
-    if (newWidth > 15 && newWidth < 75) {
-      leftPanel.style.flex = `0 0 ${newWidth}%`;
-      dragPct = newWidth;
-      window.__layout.pin();   // the split is the visitor's from now on
-      if (!dragRaf) dragRaf = requestAnimationFrame(dragFrame);
-    }
-  });
-
-  document.addEventListener('pointerup', () => {
-    if (isResizing) {
-      isResizing = false;
-      if (liveDrag) {
-        // land on the final width once, then hand the 0.3s ease back so the
-        // mobile chevron and everything else animate as before
-        if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
-        dragFrame();
-        leftPanel.style.transition = '';
-        liveDrag = false;
-      }
-      document.body.style.cursor = '';
-      // land the buffers on the final width at once rather than after the
-      // 150 ms settle (the four staggered calls that were here are not needed
-      // now that the canvas is CSS-sized and the observer follows the panel)
-      onWindowResize();
-    }
-  });
-}
 
 // One "where · what" line for a card, built only from the project's own
 // subInst: its first two segments that are not a person (people are listed
@@ -909,28 +724,21 @@ function linkLabel(l) {
   return l.t;
 }
 
-function updateImageSizes(rightPanelPercent) {
-  // Prevent this function from setting fixed heights on mobile
-  if (isMobileDevice) return; 
-
-  // the figure is the card's draw: the original portfolio's sizes
-  const baseWidth = 250;
-  const minWidth = 150;
-  const maxWidth = 350;
-  
-  let newWidth = baseWidth * (rightPanelPercent / 67);
-  newWidth = Math.max(minWidth, Math.min(maxWidth, newWidth));
-  
-  document.querySelectorAll('.pub-image').forEach(img => {
-    img.style.width = newWidth + 'px';
-    img.style.minHeight = (newWidth * 0.75) + 'px';
-  });
-}
-
 // THREE.JS SETUP
 const canvas = document.getElementById('canvas3d');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
+
+// On a computer the reading panel floats over the right of the map. The view
+// offset slides the picture so what the camera looks at sits in the middle of
+// what is left visible; it is part of the projection, so picking and labels
+// follow. sceneShift is the same thing downwards, for the open legend (tour3).
+const readingPanel = document.querySelector('.right');
+let sceneShift = 0;
+function coveredWidth() {
+  if (isMobileDevice || document.fullscreenElement === leftPanel) return 0;
+  return Math.max(0, leftPanel.clientWidth - readingPanel.offsetLeft);
+}
 
 const camera = new THREE.PerspectiveCamera(50, leftPanel.clientWidth / leftPanel.clientHeight, 0.1, 15000);
 // Mobile: Start with the same perspective as expanded view (what user sees after clicking expand)
@@ -1247,7 +1055,7 @@ if (isMobileDevice && canvas) {
 // buffer. This canvas only receives the finished picture.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setSize(leftPanel.clientWidth, leftPanel.clientHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
+renderer.setPixelRatio(pixelDensity());
 
 const ambient = new THREE.AmbientLight(0x222244, 0.4);
 scene.add(ambient);
@@ -1322,7 +1130,8 @@ function initMoonSurface() {
   
   moonRenderer = new THREE.WebGLRenderer({ canvas: moonCanvas, antialias: true });
   moonRenderer.setSize(leftPanel.clientWidth, leftPanel.clientHeight);
-  moonRenderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
+  moonRenderer.setPixelRatio(pixelDensity());
+  fitCameras();
   
   MoonMission.initLight(moonScene, moonRenderer);
 
@@ -1718,6 +1527,7 @@ let panMode = true;
 let animationSpeed = 0.5;
 let cameraFollowTarget = null;
 let moonViperAngle = 0;
+const VIPER_LOOP = 12;   // radius of the lap it drives by itself; moon-view.js frames all of it
 let moonLROAngle = 0;
 let starshipVerticalPos = 0;
 let starshipDirection = 1; // 1 for up, -1 for down
@@ -1790,9 +1600,8 @@ if ((roverPOVMode || viperManualControl) && moonViper) {
 // VIPER rover - automatic control only if NOT in POV mode
 if (!viperManualControl && !roverPOVMode) {
         moonViperAngle += 0.001 * animationSpeed * frames;
-        const roverRadius = 12;
-        moonViper.position.x = Math.cos(moonViperAngle) * roverRadius;
-        moonViper.position.z = Math.sin(moonViperAngle) * roverRadius;
+        moonViper.position.x = Math.cos(moonViperAngle) * VIPER_LOOP;
+        moonViper.position.z = Math.sin(moonViperAngle) * VIPER_LOOP;
         moonViper.position.y = MoonMission.heightAt(moonViper.position.x, moonViper.position.z);
         moonViper.rotation.y = moonViperAngle + Math.PI / 2;
       }
@@ -2909,6 +2718,16 @@ document.getElementById('btnPan').addEventListener('click', e => {
 });
 
 
+// Pixels drawn per screen point. The cost of a frame follows the number of
+// pixels, and a full-window map at density 2 has three times those of the old
+// half-window one: 5.2 million at 1440x900, 14.7 at 2560x1440. Capping the
+// total keeps the frame rate the same on every screen size.
+function pixelDensity() {
+  const most = Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2);
+  const area = leftPanel.clientWidth * leftPanel.clientHeight;
+  return Math.min(most, Math.max(1, Math.sqrt(3.6e6 / area)));
+}
+
 // Cheap half of a resize: the projection only. Safe every frame.
 function fitCameras() {
   const width = leftPanel.clientWidth;
@@ -2917,12 +2736,15 @@ function fitCameras() {
   // NaN through updateProjectionMatrix and leaves the scene blank FOREVER -
   // including after the panel comes back. Keep the last good matrix instead.
   if (!width || !height) return null;
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  if (moonRenderer) {
-    moonCamera.aspect = width / height;
-    moonCamera.updateProjectionMatrix();
-  }
+  const covered = coveredWidth();
+  const fit = (cam, down) => {
+    cam.aspect = width / height;
+    if (covered || down) cam.setViewOffset(width, height, covered / 2, -down, width, height);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+  };
+  fit(camera, sceneShift);
+  if (moonRenderer) fit(moonCamera, 0);
   return [width, height];
 }
 
@@ -2930,6 +2752,9 @@ function onWindowResize() {
   const size = fitCameras();
   if (!size) return;
   const [width, height] = size;
+  const density = pixelDensity();
+  renderer.setPixelRatio(density);
+  if (moonRenderer) moonRenderer.setPixelRatio(density);
   // Desktop: both canvases are width/height 100% in CSS, so the drawing
   // buffer is resized without writing pixel sizes onto them (the false). The
   // CSS keeps each canvas exactly on the panel even while the buffer lags a
@@ -2951,20 +2776,12 @@ function onWindowResize() {
 
 window.addEventListener('resize', onWindowResize);
 
-// The map also changes size without the window doing so: the divider drag,
-// the 0.3 s flex transition when a publication opens, the phone's split
-// stops. Following the panel keeps the scene centred under the toolbar.
-//
-// But a full resize every frame of a drag is what made the divider lag:
-// renderer.setSize reallocates the drawing buffer, and cinematic.js
-// reallocates the composer and its bloom mips in turn. Measured over a
-// 60-move mouse drag: 245 renderer.setSize calls and 4344 render-target
-// reallocations, about 17 per frame. So while the panel is moving only the
-// projection follows it, each frame, and the CSS stretches the existing
-// buffer to the new size, which keeps the proportions right because the
-// aspect already matches. The buffers are reallocated once, 150 ms after
-// the last change. Phones resize in discrete stops and keep the immediate
-// path.
+// The map also changes size without the window doing so: full screen, and the
+// phone's split stops. renderer.setSize reallocates the drawing buffer, and
+// cinematic.js the composer and its bloom mips in turn, so while the panel is
+// moving only the projection follows it, each frame; the buffers are
+// reallocated once, 150 ms after the last change. Phones resize in discrete
+// stops and keep the immediate path.
 let resizeIdle = 0;
 function panelResized() {
   if (isMobileDevice) { onWindowResize(); return; }
@@ -2973,6 +2790,8 @@ function panelResized() {
   resizeIdle = setTimeout(onWindowResize, 150);
 }
 new ResizeObserver(panelResized).observe(leftPanel);
+// the reading panel widens over the map when a project opens
+if (!isMobileDevice) new ResizeObserver(fitCameras).observe(readingPanel);
 
 
 
