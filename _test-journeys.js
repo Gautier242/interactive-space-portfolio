@@ -47,6 +47,32 @@ async function phoneLanding(browser) {
   await p.close();
 }
 
+// Touching the map during the sunrise leaves the Sun where it was; Reset must
+// then show it risen, not send the visitor back to the night.
+async function sunAfterReset(browser, opts, mobile) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  // reading the help is not steering
+  await p.click(mobile ? '.m-help' : '.t3-replay');
+  assert.ok(await p.evaluate(() => { window.__tourDriving = false; return __framing.opening; }), 'help does not end the sunrise');
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(500);
+  const box = await p.locator('#canvas3d').boundingBox();
+  const x = box.x + box.width * .25, y = box.y + box.height * .5;
+  await (mobile ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
+  await p.waitForTimeout(500);
+  await p.evaluate(() => document.getElementById('btnReset').click());
+  await p.waitForTimeout(1500);
+  const deg = await p.evaluate(() => {
+    const toEarth = bodies.Earth.mesh.position.clone().sub(camera.position), toSun = camera.position.clone().negate();
+    return toEarth.angleTo(toSun) - Math.asin(bodies.Earth.size / toEarth.length());
+  });
+  assert.ok(deg > 0, 'the Sun is clear of the Earth after Reset: ' + deg);
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 async function visit(browser, opts, mobile) {
   const p = await open(browser, opts);
   assert.ok(await p.locator('.wel-card').isVisible(), 'welcome card is shown first');
@@ -237,11 +263,14 @@ async function nothingInFrontOfTheCraft(browser) {
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
     'controls clear of the panel, half a screen': () => nothingUnderThePanel(browser, 800, 700),
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
+    'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
+    'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'shared project links': () => deepLinks(browser, IDS),
   };
   let failed = 0;
   // one at a time: the driving pace is measured, and parallel 3D pages starve each other
   for (const [name, fn] of Object.entries(checks)) {
+    if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;
     try { await fn(); console.log('ok - ' + name); }
     catch (e) { failed++; console.log('FAILED - ' + name + '\n' + e.message.slice(0, 600)); }
   }

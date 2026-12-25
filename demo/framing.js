@@ -57,6 +57,7 @@
   const stop = ev => {
     if (welcoming()) return;   // closing the welcome card is not steering
     if (ev.type !== 'keydown' && !panel.contains(ev.target)) return;   // nor is scrolling the projects
+    if (ev.target.closest && ev.target.closest('.t3-replay, .m-help, .obj-toggle, .map-layout')) return;   // nor reading the help
     directing = false;
     EVENTS.forEach(t => window.removeEventListener(t, stop, true));
   };
@@ -106,7 +107,9 @@
     get opening() { return directing && !window.__tourDriving; },   // reticles.js: no brackets on the opening shot
     suspend() { window.__tourDriving = true; },
     resume() { window.__tourDriving = false; },
-    place,
+    // Coming back after an early gesture stopped the sunrise: the Sun is up,
+    // or the visitor would be returned to the night for good.
+    place() { if (!directing) rise = 1; place(); },
     set rise(v) { rise = v; },
   };
 })();
