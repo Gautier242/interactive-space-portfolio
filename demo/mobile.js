@@ -316,7 +316,8 @@
     if (typeof moonRenderer !== 'undefined') skipRender(moonRenderer);
     // zoomBy pivots on the followed body, so this keeps the subject centred
     // and adds a little context. Meaningless with the map closed.
-    if (stop < STOPS.length - 1 &&
+    // Nor from the Cupola: that view is framed already, and any move leaves it.
+    if (stop < STOPS.length - 1 && !(window.__framing && window.__framing.seated) &&
         window.__cam && window.__cam.zoomBy) window.__cam.zoomBy(shrinking ? 1.16 : 0.86);
     // onWindowResize measures 0 while the panel is closed and app.js guards
     // that, so the panel needs a real measurement on the way back out.

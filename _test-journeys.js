@@ -146,6 +146,7 @@ async function cupola(browser, opts, mobile) {
   await p.waitForTimeout(2500); await inside('Reset on the way out');
   await p.evaluate(() => showDetail(PUBS.find(x => x.body === 'ISS')));
   await gone('opening a project');
+  await p.evaluate(() => hideDetail()); await p.waitForTimeout(1800); await inside('closing a project');
   assert.deepEqual([...new Set(p.errors)], [], 'no script error in the Cupola');
   await p.context().close();
 }

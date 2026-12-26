@@ -133,6 +133,7 @@
   // loop fighting them, and give it back afterwards.
   window.__framing = {
     get opening() { return directing && !window.__tourDriving; },   // reticles.js: no brackets on the opening shot
+    get seated() { return seated; },   // mobile.js: resizing the map must not push the visitor out
     suspend() { window.__tourDriving = true; },
     resume() { window.__tourDriving = false; },
     // Coming back after an early gesture stopped the sunrise: the Sun is up,
