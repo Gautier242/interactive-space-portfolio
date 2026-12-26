@@ -111,40 +111,16 @@ async function moonSubjects(browser, opts) {
   await p.close();
 }
 
-// Touching the map during the sunrise leaves the Sun where it was; Reset must
-// then show it risen, not send the visitor back to the night.
-async function sunAfterReset(browser, opts, mobile) {
-  const p = await open(browser, opts);
-  await p.click('.wel-go');
-  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  // reading the help is not steering
-  await p.click(mobile ? '.m-help' : '.t3-replay');
-  assert.ok(await p.evaluate(() => { window.__tourDriving = false; return __framing.opening; }), 'help does not end the sunrise');
-  await p.keyboard.press('Escape');
-  await p.waitForTimeout(500);
-  const box = await p.locator('#canvas3d').boundingBox();
-  const x = box.x + box.width * .25, y = box.y + box.height * .5;
-  await (mobile ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
-  await p.waitForTimeout(500);
-  await p.evaluate(() => document.getElementById('btnReset').click());
-  await p.waitForTimeout(1500);
-  const deg = await p.evaluate(() => {
-    const toEarth = bodies.Earth.mesh.position.clone().sub(camera.position), toSun = camera.position.clone().negate();
-    return toEarth.angleTo(toSun) - Math.asin(bodies.Earth.size / toEarth.length());
-  });
-  assert.ok(deg > 0, 'the Sun is clear of the Earth after Reset: ' + deg);
-  assert.deepStrictEqual(p.errors, []);
-  await p.context().close();
-}
-
-// The site opens inside the Station's Cupola: the Sun rises in the round
-// window, the Station itself is not in sight, and moving goes out into space.
+// The button leads into the Station's Cupola: the Sun rises in the round window,
+// the Station itself is not in sight, and moving goes out into space. Reset and
+// closing a project come back to the solar system, never here.
 async function cupola(browser, opts, mobile) {
   const p = await open(browser, opts);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   if (opts.fullMap) await p.click('.map-full');
-  await p.waitForTimeout(1200);
+  const enter = async () => { await (mobile ? p.tap('.view-switch') : p.click('.view-switch')); await p.waitForFunction(() => __framing.seated && Cupola.group.visible, null, { timeout: 3000 }); await p.waitForTimeout(300); };
+  await enter();
   const look = () => p.evaluate(() => {
     const left = document.getElementById('leftPanel'), w = left.clientWidth, h = left.clientHeight, g = Cupola.group;
     const px = v => { v.project(camera); return new THREE.Vector2((v.x + 1) / 2 * w, (1 - v.y) / 2 * h); };
@@ -159,10 +135,10 @@ async function cupola(browser, opts, mobile) {
     return s;
   };
   for (const r of [.3, .6, 1]) {
-    await p.evaluate(r => { __framing.rise = r; }, r); await p.waitForTimeout(250);
+    await p.evaluate(r => { __framing.clock = 16 * r; }, r); await p.waitForTimeout(250);
     const s = await inside('rise ' + r);
     assert.ok(s.sun < .85, 'the Sun rises in the round window: ' + JSON.stringify(s));
-    assert.strictEqual(await p.evaluate(() => bodies.Mars.mesh.children.some(c => c.isLineSegments && c.visible)), false, 'no brackets on the opening view');
+    assert.strictEqual(await p.evaluate(() => bodies.Mars.mesh.children.some(c => c.isLineSegments && c.visible)), false, 'no brackets in the Cupola');
   }
   // a whole day goes by: the Sun crosses, sets on the other side, and rises again
   const sunAt = async t => {
@@ -174,12 +150,34 @@ async function cupola(browser, opts, mobile) {
       return { up, x: v.x };
     });
   };
-  const noon = await sunAt(22), night = await sunAt(47), dawn = await sunAt(50 + 14);
+  const noon = await sunAt(36), night = await sunAt(82), dawn = await sunAt(92 + 14);
   assert.ok(noon.up > 0 && night.up < 0 && dawn.up > 0, 'day, night, then day again ' + JSON.stringify({ noon, night, dawn }));
-  const [rises, sets] = [await sunAt(12), await sunAt(32)];
+  const [rises, sets] = [await sunAt(12), await sunAt(60)];
   assert.ok((rises.x - noon.x) * (sets.x - noon.x) < 0, 'it sets on the other side ' + JSON.stringify({ rises, noon, sets }));
   const outside = () => p.evaluate(() => Object.keys(bodies).filter(n => bodies[n].mesh.visible).sort().join());
   assert.strictEqual(await outside(), 'Earth,Moon', 'only the Earth, the Moon and the Sun from the Cupola');
+  // calm even at the highest time speed: neither the view nor the globe races
+  const pace = await p.evaluate(async () => {
+    const was = animationSpeed, look = () => camera.getWorldDirection(new THREE.Vector3()), globe = bodies.Earth.mesh.userData.spinTarget;
+    animationSpeed = 10;
+    let worst = 0;
+    for (const t of [24, 36, 70, 82]) {
+      __framing.clock = t;
+      await new Promise(r => setTimeout(r, 200));
+      const sunSide = () => camera.position.clone().sub(bodies.Earth.mesh.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), bodies.Earth.angle);
+      const a = sunSide(), g = globe.rotation.y, t0 = performance.now();
+      await new Promise(r => setTimeout(r, 500));
+      const s = (performance.now() - t0) / 1000, deg = 180 / Math.PI / s;
+      worst = Math.max(worst, a.angleTo(sunSide()) * deg, Math.abs(globe.rotation.y - g) * deg);
+    }
+    animationSpeed = was;
+    return worst;
+  });
+  assert.ok(pace < 8, 'the view stays calm, degrees a second: ' + pace);
+  // the Moon is a small disc, smaller than the Sun, also on the way out
+  const moonDeg = () => p.evaluate(() => bodies.Moon.size * bodies.Moon.mesh.scale.x * 2 / camera.position.distanceTo(bodies.Moon.mesh.position) * 180 / Math.PI);
+  const size = await moonDeg();
+  assert.ok(size > 0.5 && size < 3, 'the Moon has a believable size: ' + size);
   await sunAt(16);
   const gone = async what => {
     await p.waitForTimeout(1800);
@@ -190,15 +188,20 @@ async function cupola(browser, opts, mobile) {
   };
   const reset = () => p.evaluate(() => document.getElementById('btnReset').click());
   if (mobile) await p.tap('#btnZoomIn');
-  else { await p.mouse.move(300, 450); await p.mouse.wheel(0, 120); }
+  else { await p.mouse.move(300, 450); await p.mouse.wheel(0, 12); }
+  await p.waitForTimeout(400);
+  assert.ok(await moonDeg() < 6, 'and does not swell on the way out: ' + await moonDeg());
   await gone('moving');
-  await reset(); await p.waitForTimeout(1800); await inside('Reset');
-  await p.evaluate(() => showDetail(PUBS.find(x => x.body === 'ISS')));
-  await p.waitForTimeout(300); await reset();   // changed one's mind on the way out
-  await p.waitForTimeout(2500); await inside('Reset on the way out');
+  const system = async what => {
+    await gone(what);
+    assert.ok(await p.evaluate(() => !__framing.seated && camera.position.length() > 300), what + ' comes back to the solar system');
+    assert.strictEqual(await p.evaluate(() => bodies.Moon.mesh.scale.x), 1, what + ': the Moon has its size back');
+  };
+  await enter(); await reset(); await system('Reset');
+  await enter();
   await p.evaluate(() => showDetail(PUBS.find(x => x.body === 'ISS')));
   await gone('opening a project');
-  await p.evaluate(() => hideDetail()); await p.waitForTimeout(1800); await inside('closing a project');
+  await p.evaluate(() => hideDetail()); await system('closing a project');
   assert.deepEqual([...new Set(p.errors)], [], 'no script error in the Cupola');
   await p.context().close();
 }
@@ -213,6 +216,7 @@ async function cupolaAside(browser) {
   p = await open(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.click('.view-switch'); await p.waitForTimeout(250);
   assert.strictEqual(await p.evaluate(() => Cupola.group.visible), true, 'the Cupola is there with reduced motion');
   await p.mouse.move(300, 450); await p.mouse.wheel(0, 120); await p.waitForTimeout(250);
   assert.strictEqual(await p.evaluate(() => Cupola.group.visible), false, 'and leaves without moving');
@@ -227,19 +231,9 @@ async function visit(browser, opts, mobile) {
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   assert.strictEqual(await p.evaluate(() => document.documentElement.classList.contains('mobile-device')), mobile);
 
-  // closing the card is not steering: the opening shot runs until a real gesture
-  const opening = () => p.evaluate(() => window.__framing.opening);
-  assert.strictEqual(await opening(), true, 'the opening shot survives the welcome card');
-  // meanwhile the buttons step back, and the first gesture brings them forward
-  await p.waitForFunction(() => document.documentElement.classList.contains('sunrise'), null, { timeout: 3000 });
-  // the pointer left where the card was must not light up the Earth behind it
-  if (!mobile) {
-    await p.mouse.move(250, 700); await p.waitForTimeout(400);
-    assert.strictEqual(await p.evaluate(() => bodies.Earth.mesh.children[0].material.uniforms.uHighlight.value), 0, 'nothing is lit during the sunrise');
-  }
-  await p.keyboard.press('Shift');
-  assert.strictEqual(await opening(), false, 'the first gesture ends the opening shot');
-  await p.waitForFunction(() => !document.documentElement.classList.contains('sunrise'), null, { timeout: 3000 });
+  // it opens on the solar system; the Cupola is only behind its button
+  const start = await p.evaluate(() => ({ far: camera.position.length(), cupola: Cupola.group.visible, seated: __framing.seated }));
+  assert.ok(start.far > 200 && !start.cupola && !start.seated, 'opens on the solar system: ' + JSON.stringify(start));
 
   const ids = await p.$$eval('.pub-card', c => c.map(x => x.dataset.id));
   assert.deepStrictEqual([...ids].sort(), [...IDS].sort(), 'all nine projects are listed');
@@ -338,7 +332,6 @@ async function nothingUnderThePanel(browser, width, height) {
   await p.click('#btnReset');
   await p.waitForTimeout(4000);
   const off = await p.evaluate(() => {
-    // what the camera aims at: the opening shot sets the Sun itself off-centre
     const v = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(50).add(camera.position).project(camera);
     const free = document.querySelector('.right').getBoundingClientRect().left;
     return (v.x + 1) / 2 * document.getElementById('leftPanel').clientWidth - free / 2;
@@ -747,32 +740,35 @@ async function foldPanel(browser) {
   await p.context().close();
 }
 
-// One button goes from the Cupola to the whole solar system and back; the
-// choice holds when a project is opened and closed.
+// One button goes from the solar system to the Cupola and back, beside the other
+// map buttons; a project closes on the solar system.
 async function viewSwitch(browser, opts, mobile) {
   const p = await open(browser, opts);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   const press = () => mobile ? p.tap('.view-switch') : p.click('.view-switch');
-  const says = async (text, seated) => {   // on the Moon the seat is kept, so only the label counts there
-    await p.waitForFunction(([t, s]) => document.querySelector('.view-switch').textContent.trim().startsWith(t) && (moonSurfaceActive || __framing.seated === s), [text, seated], { timeout: 8000 });
+  const says = async (text, seated) => {
+    await p.waitForFunction(([t, s]) => document.querySelector('.view-switch').textContent.trim().startsWith(t) && __framing.seated === s, [text, seated], { timeout: 8000 });
   };
   const system = async far => {
     await p.waitForFunction(d => camera.position.length() > d, far, { timeout: 8000 });
     const seen = await p.evaluate(() => { camera.updateMatrixWorld(); return ['Mercury', 'Venus', 'Earth', 'Mars'].filter(n => { const v = bodies[n].mesh.getWorldPosition(new THREE.Vector3()).project(camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; }); });
     assert.deepStrictEqual(seen, ['Mercury', 'Venus', 'Earth', 'Mars'], 'the planets are in the picture');
   };
+  await says('Cupola', false);
+  await system(300);
+  if (opts.viewport && opts.viewport.width >= 1300) assert.strictEqual(await p.evaluate(() => new Set(['.t3-replay', '.obj-toggle', '.map-full', '.view-switch'].map(q => document.querySelector(q).getBoundingClientRect().top)).size), 1, 'the four buttons are side by side');
+  await press();
   await says('Solar system', true);
   await press();
+  await system(mobile ? 300 : 400);
   await says('Cupola', false);
-  await system(406);   // the flight is over
   await p.evaluate(() => openProjectById('swot'));
   await detailOpen(p);
   await p.waitForTimeout(1500);
   await p.evaluate(() => hideDetail());
   await system(300);
-  await press();
-  await says('Solar system', true);
+  await says('Cupola', false);
   await p.evaluate(() => zoomToBody('Moon'));
   await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
   await says('Cupola', false);
@@ -854,14 +850,14 @@ async function projectsFirst(browser) {
   await p.context().close();
 }
 
-// Away from the opening sunrise the Sun is a surface to look at, not a lamp in
+// The Sun is a surface to look at, not a lamp in
 // the eyes: no white-out, no rays across the map, and it throws off eruptions.
 async function matteSun(browser) {
   const p = await open(browser, { viewport: { width: 1440, height: 900 } });
   await p.click('.wel-go');
   await p.mouse.move(300, 450);
   await p.waitForTimeout(1500);                     // the welcome card swallows the wheel while it closes
-  await p.mouse.wheel(0, 40);                       // takes over from the opening shot
+  await p.mouse.wheel(0, 40);
   const look = async (dist, erupt) => {
     await p.evaluate(([dist, erupt]) => {
       camera.position.set(0.45, 0.42, 0.79).normalize().multiplyScalar(dist);
@@ -1102,12 +1098,10 @@ async function steadyPicture(browser) {
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
     'controls clear of the panel, half a screen': () => nothingUnderThePanel(browser, 800, 700),
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
-    'cupola opening': () => cupola(browser, { viewport: { width: 1440, height: 900 } }, false),
-    'cupola opening, full map': () => cupola(browser, { viewport: { width: 1440, height: 900 }, fullMap: true }, false),
-    'cupola opening, phone': () => cupola(browser, devices['iPhone 13'], true),
+    'cupola': () => cupola(browser, { viewport: { width: 1440, height: 900 } }, false),
+    'cupola, full map': () => cupola(browser, { viewport: { width: 1440, height: 900 }, fullMap: true }, false),
+    'cupola, phone': () => cupola(browser, devices['iPhone 13'], true),
     'cupola steps aside': () => cupolaAside(browser),
-    'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
-    'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'steady picture': () => steadyPicture(browser),
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),

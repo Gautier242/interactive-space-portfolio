@@ -1,7 +1,7 @@
 /* THE CUPOLA — the Station's seven-window bay, seen from inside.
  * One round window, six around it, in a frame fixed to the camera. framing.js
- * shows it on the opening shot and lets it go: the visitor then passes through
- * the round window, out into space.
+ * shows it on demand; leaving it, the visitor passes through the round window,
+ * out into space.
  * It has its own small light model (the Sun and the Earth outside, a faint
  * cabin glow inside): a lamp added to the scene would light the planets too.
  */
@@ -127,8 +127,18 @@
   moon.traverse(o => { if (o.material && o.material.uniforms) o.material.uniforms.uSunPos = moonSun; });
   const air = bodies.Earth.mesh.userData.spinTarget.userData.air, airK = air.material.uniforms.uK.value;
   const eye = new THREE.Vector3(), across = new THREE.Vector3();
-  function lightTheMoon(near) {
-    moon.scale.setScalar(near ? 0.32 : 1);   // from the Station it is no bigger than the Sun
+  // From the Station it is smaller than the Sun; it takes back the size the map
+  // needs as the visitor pulls away, or at once when a flight goes to it.
+  const SMALL = 0.2;
+  let size = 1;
+  function lightTheMoon(inside) {
+    if (inside) size = SMALL;
+    else if (size < 1) {
+      const far = window.__tourDriving ? 1 : THREE.MathUtils.smoothstep(camera.position.distanceTo(bodies.Earth.mesh.position), 40, 160);
+      size = Math.max(size, SMALL + (1 - SMALL) * far);
+    }
+    moon.scale.setScalar(size);
+    const near = size < 1;
     moonSun.value.set(0, 0, 0);
     if (!near) return;
     eye.copy(camera.position).sub(moon.position).normalize();

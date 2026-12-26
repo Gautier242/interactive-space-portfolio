@@ -51,8 +51,6 @@ html:not(.mobile-device) .header .name { overflow: hidden; white-space: nowrap; 
   html:not(.mobile-device) .header { padding: 14px 32px 30px; flex-wrap: wrap; row-gap: 8px; }
   html:not(.mobile-device) .header > div:not(.links) { flex: 1; }
   html:not(.mobile-device) .header .links { flex: 0 0 100%; margin: 0; }
-  html:not(.mobile-device) .map-layout { translate: -298px var(--row); }
-  html:not(.mobile-device) .view-switch { translate: 134px; }
 }
 
 /* ---- the reading panel -------------------------------------------------- */
@@ -151,8 +149,10 @@ html:not(.mobile-device) :is(.t3-replay, .map-btn, .obj-toggle) {
 }
 html:not(.mobile-device) .t3-replay { top: calc(var(--head) + 4px); left: 32px; }
 html:not(.mobile-device) .obj-toggle { top: calc(var(--head) + 4px); left: 190px; right: auto; }
-html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; }
-html:not(.mobile-device) .view-switch { position: absolute; z-index: 62; top: calc(var(--head) + var(--row) + 4px); left: 32px; }
+html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; flex-direction: row; }
+/* all in one row where the window has room, else the last two under the others */
+@media (min-width: 1300px) { html:not(.mobile-device) { --map-min: 610px; --row: 0px; } }
+@media (max-width: 1299.98px) { html:not(.mobile-device) .map-layout { left: 32px; translate: 0 var(--row); } }
 html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
   /* --bar-x and --bar-y (0 to 1, layout.js) place the bar inside the free map */
@@ -194,7 +194,6 @@ html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) 
 /* full screen shows the map alone, without the title bar */
 html:not(.mobile-device) .left:fullscreen .controls { --bar-top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen :is(.t3-replay, .obj-toggle, .map-layout) { top: 20px; }
-html:not(.mobile-device) .left:fullscreen .view-switch { top: calc(var(--row) + 20px); }
 html:not(.mobile-device) .left:fullscreen :is(#legendText, #missionHud) { top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200px); }
 
@@ -248,7 +247,7 @@ html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200
 .mobile-device .m-dock .controls button.active { background: rgba(255, 255, 255, .2); }
 
 /* Upright, the map also runs under the title bar and the rounded sheet. The
-   width cap keeps it wider than tall: framing.js composes the opening for that. */
+   width cap keeps it wider than tall: framing.js composes the Cupola for that. */
 @media (orientation: portrait) {
   .mobile-device:not(.m-read) .app { margin-top: -52px; }
   .mobile-device:not(.m-read) .header { background: linear-gradient(rgba(2, 5, 12, .8), rgba(2, 5, 12, 0)); }

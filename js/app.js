@@ -1530,7 +1530,8 @@ function animate(stamp) {
   // twice as fast). In 60ths of a second; space moves at an eighth of the old
   // pace, so 1x gives a year of about three minutes.
   const frames = dtFrame * 60;
-  const step = animationSpeed * frames * 0.12;
+  // in the Cupola the whole sky turns with the Earth: never faster than at x1
+  const step = (window.__framing?.seated ? Math.min(animationSpeed, 0.5) : animationSpeed) * frames * 0.12;
   // The Sun erupts in real time and spins at its mapped real rotation rate.
   SunActivity.update(dtFrame, simPlaying);
   if (simPlaying) {
@@ -2213,14 +2214,6 @@ if (!isMobileDevice) {
   function updateHover(e) {
     if (dragging) return;
     if (moonSurfaceActive) return; 
-    // The opening sunrise plays behind a pointer nobody is aiming with: it
-    // still rests where the welcome card's button was.
-    if (document.documentElement.classList.contains('sunrise')) {
-      lastHoverEvent = null;
-      clearHover();
-      return;
-    }
-    
     const rect = canvas.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;

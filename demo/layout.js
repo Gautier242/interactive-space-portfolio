@@ -12,6 +12,8 @@
   const box = document.createElement('div');
   box.className = 'map-layout';
   box.innerHTML = '<button type="button" class="map-btn map-full"></button>';
+  const view = left.querySelector('.view-switch');   // framing.js
+  if (view) box.appendChild(view);
   left.appendChild(box);
   const full = box.querySelector('.map-full');
 
