@@ -13,7 +13,7 @@ html:not(.mobile-device) {
   --panel-w: clamp(340px, var(--user-w, 54vw), calc(100vw - var(--gap) - var(--map-min)));
   --gap: 28px;
   --head: 92px;                         /* height kept for the title bar */
-  --row: 0px;                           /* second row of map buttons, narrow windows */
+  --row: 48px;                          /* second row of map buttons */
   --cover: calc(var(--panel-w) + var(--gap));
   --glass: rgba(10, 18, 36, .6);
   --line: rgba(255, 255, 255, .16);
@@ -47,11 +47,12 @@ html:not(.mobile-device) .header .sub { color: #dbe6f7; line-height: 1.35; text-
 html:not(.mobile-device) .header .links { flex: none; }
 html:not(.mobile-device) .header .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 1060px) {
-  html:not(.mobile-device) { --head: 132px; --row: 48px; --map-min: 340px; }
+  html:not(.mobile-device) { --head: 132px; --map-min: 340px; }
   html:not(.mobile-device) .header { padding: 14px 32px 30px; flex-wrap: wrap; row-gap: 8px; }
   html:not(.mobile-device) .header > div:not(.links) { flex: 1; }
   html:not(.mobile-device) .header .links { flex: 0 0 100%; margin: 0; }
   html:not(.mobile-device) .map-layout { translate: -298px var(--row); }
+  html:not(.mobile-device) .view-switch { translate: 134px; }
 }
 
 /* ---- the reading panel -------------------------------------------------- */
@@ -151,6 +152,7 @@ html:not(.mobile-device) :is(.t3-replay, .map-btn, .obj-toggle) {
 html:not(.mobile-device) .t3-replay { top: calc(var(--head) + 4px); left: 32px; }
 html:not(.mobile-device) .obj-toggle { top: calc(var(--head) + 4px); left: 190px; right: auto; }
 html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; }
+html:not(.mobile-device) .view-switch { position: absolute; z-index: 62; top: calc(var(--head) + var(--row) + 4px); left: 32px; }
 html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
   /* --bar-x and --bar-y (0 to 1, layout.js) place the bar inside the free map */
@@ -192,6 +194,7 @@ html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) 
 /* full screen shows the map alone, without the title bar */
 html:not(.mobile-device) .left:fullscreen .controls { --bar-top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen :is(.t3-replay, .obj-toggle, .map-layout) { top: 20px; }
+html:not(.mobile-device) .left:fullscreen .view-switch { top: calc(var(--row) + 20px); }
 html:not(.mobile-device) .left:fullscreen :is(#legendText, #missionHud) { top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200px); }
 
@@ -232,6 +235,8 @@ html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200
   height: 38px; padding: 0 13px 0 10px; border-radius: 999px; color: #fff;
   background: rgba(10, 18, 36, .72); border-color: rgba(255, 255, 255, .16); backdrop-filter: none;
 }
+.mobile-device .view-switch { top: 8px; left: calc(50% + 11px); translate: -50%; padding: 0 11px; white-space: nowrap; }
+.mobile-device.m-full .view-switch { top: max(10px, env(safe-area-inset-top, 0px)); }
 .mobile-device .m-dock .controls {
   padding: 4px; gap: 0; border-radius: 26px;
   background: rgba(10, 18, 36, .72) !important; border: 1px solid rgba(255, 255, 255, .16);
@@ -250,11 +255,15 @@ html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200
   .mobile-device:not(.m-full) .left { height: min(36vh + 76px, 98vw) !important; }
   .mobile-device.m-text:not(.m-full) .left { height: calc(22vh + 76px) !important; }
   .mobile-device:not(.m-read) .m-split { margin-top: -24px; border-radius: 24px 24px 0 0; border-top-color: rgba(255, 255, 255, .16); }
-  .mobile-device:not(.m-full) :is(.m-help, .m-expand) { top: 60px; }
+  .mobile-device:not(.m-full) :is(.m-help, .m-expand, .view-switch) { top: 60px; }
   .mobile-device:not(.m-full) .m-sheet { top: 104px; bottom: 32px; }
   .mobile-device:not(.m-full) .m-dock { bottom: 34px; }
   .mobile-device:not(.m-full) #missionHud { top: 106px; }
   .mobile-device:not(.m-full) .rov-hint { top: 150px; }
+}
+/* No room for three buttons in a row: the view switch goes under the help. */
+@media (max-width: 385px) {
+  .mobile-device .view-switch { left: 8px; translate: 0 44px; }
 }
 /* Lying down, the map is narrower than the toolbar's full-size buttons. */
 @media (orientation: landscape) {

@@ -292,7 +292,7 @@ async function nothingUnderThePanel(browser, width, height) {
     }, wanted);
     assert.deepStrictEqual(hidden, [], state + ' at ' + width + ' px: covered or off screen');
   };
-  const map = ['#btnReset', '#btnPause', '#btnSpeed', '#btnPan', '.t3-replay', '.map-full', '.obj-toggle'];
+  const map = ['#btnReset', '#btnPause', '#btnSpeed', '#btnPan', '.t3-replay', '.map-full', '.obj-toggle', '.view-switch'];
   const floats = await p.evaluate(() => document.getElementById('leftPanel').clientWidth === innerWidth);
   assert.ok(floats, 'the map fills the window behind the panel');
   await clear('list', map);
@@ -787,6 +787,45 @@ async function foldPanel(browser) {
   await p.context().close();
 }
 
+// One button goes from the Cupola to the whole solar system and back; the
+// choice holds when a project is opened and closed.
+async function viewSwitch(browser, opts, mobile) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const press = () => mobile ? p.tap('.view-switch') : p.click('.view-switch');
+  const says = async (text, seated) => {   // on the Moon the seat is kept, so only the label counts there
+    await p.waitForFunction(([t, s]) => document.querySelector('.view-switch').textContent.trim().startsWith(t) && (moonSurfaceActive || __framing.seated === s), [text, seated], { timeout: 8000 });
+  };
+  const system = async far => {
+    await p.waitForFunction(d => camera.position.length() > d, far, { timeout: 8000 });
+    const seen = await p.evaluate(() => { camera.updateMatrixWorld(); return ['Mercury', 'Venus', 'Earth', 'Mars'].filter(n => { const v = bodies[n].mesh.getWorldPosition(new THREE.Vector3()).project(camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; }); });
+    assert.deepStrictEqual(seen, ['Mercury', 'Venus', 'Earth', 'Mars'], 'the planets are in the picture');
+  };
+  await says('Solar system', true);
+  await press();
+  await says('Cupola', false);
+  await system(406);   // the flight is over
+  await p.evaluate(() => openProjectById('swot'));
+  await detailOpen(p);
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => hideDetail());
+  await system(300);
+  await press();
+  await says('Solar system', true);
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
+  await says('Cupola', false);
+  await press();
+  await says('Solar system', true);
+  assert.ok(!await p.evaluate(() => moonSurfaceActive), 'it leaves the Moon too');
+  const clash = await p.evaluate(() => { const a = document.querySelector('.view-switch').getBoundingClientRect();
+    return ['.t3-replay', '.m-help', '.m-expand', '.obj-toggle', '.map-full', '.controls'].filter(q => { const e = document.querySelector(q), b = e && e.getBoundingClientRect(); return b && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); });
+  assert.deepStrictEqual(clash, [], 'it covers no other button');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 async function projectsFirst(browser) {
   const panel = p => p.evaluate(() => document.querySelector('.right').getBoundingClientRect().width / innerWidth);
   // then the width animation itself: a busy machine can stretch it past 700 ms
@@ -1104,6 +1143,10 @@ async function steadyPicture(browser) {
     'speed menu': () => speedMenu(browser),
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),
+    'view switch': () => viewSwitch(browser, { viewport: { width: 1440, height: 900 } }),
+    'view switch, small window': () => viewSwitch(browser, { viewport: { width: 1000, height: 700 } }),
+    'view switch, phone': () => viewSwitch(browser, devices['iPhone 13'], true),
+    'view switch, narrow phone': () => viewSwitch(browser, devices['iPhone SE'], true),
     'fold the panel': () => foldPanel(browser),
     'justified': () => justified(browser, { viewport: { width: 1440, height: 900 } }),
     'justified, phone': () => justified(browser, devices['iPhone 13']),

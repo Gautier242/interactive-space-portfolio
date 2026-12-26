@@ -121,7 +121,17 @@
     orbits.forEach(l => { l.visible = near > 0.02; });   // edge-on they pile up into stripes
     root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && clock < RISE &&
       !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive));   // tour3.css: quiet buttons
-    if (window.__tourDriving) { seated = false; cupola(real); return; }
+    label();
+    if (window.__tourDriving) { seated = false; flight = null; cupola(real); return; }
+    if (flight) {
+      flight.t = still ? 1 : Math.min(1, flight.t + Math.min(0.25, real) / 1.4);
+      const k = ease(flight.t, 0, 1);
+      camera.position.lerpVectors(flight.at, SYSTEM, k);
+      camera.quaternion.copy(flight.turn).slerp(systemTurn, k);
+      if (flight.t === 1) flight = null;
+      cupola(real);
+      return;
+    }
     // Once the visitor drives, keep carrying them along with the Earth while
     // they are near it, and let go progressively as they pull back.
     const w = 1 - THREE.MathUtils.smoothstep(camera.position.length(), 160, 320);
@@ -142,6 +152,32 @@
     cupola(real);
   }
 
+  // The button between the two views. Closing a project comes back to the one
+  // the visitor chose last.
+  const SYSTEM = new THREE.Vector3(250, 200, 250);
+  const systemTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(SYSTEM, new THREE.Vector3(), UP));
+  let system = false, flight = null, labelled = null;
+  const button = document.createElement('button');
+  button.type = 'button';
+  const phone = root.classList.contains('mobile-device');
+  button.className = 'view-switch ' + (phone ? 'm-btn' : 'map-btn');
+  function label() {
+    const inside = seated && !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive);
+    if (labelled === inside) return;
+    labelled = inside;
+    button.textContent = (inside ? 'Solar system' : 'Cupola') + (phone ? '' : ' view');
+  }
+  label();
+  button.addEventListener('click', () => {
+    system = labelled;
+    if (!system) { document.getElementById('btnReset').click(); return; }
+    directing = seated = false;
+    flight = { t: 0, at: camera.position.clone(), turn: camera.quaternion.clone() };
+  });
+  panel.appendChild(button);
+  // whoever takes the camera on the way keeps it
+  ['pointerdown', 'wheel', 'keydown'].forEach(t => window.addEventListener(t, () => { flight = null; }, { capture: true, passive: true }));
+
   // Lets the publication flights (camera.js) take the camera without this
   // loop fighting them, and give it back afterwards.
   window.__framing = {
@@ -152,7 +188,10 @@
     resume() { window.__tourDriving = false; },
     // Coming back after an early gesture stopped the sunrise: the Sun is up,
     // not the night they left.
-    place() { if (!directing) clock = RISE; place(); lastAngle = bodies.Earth.angle; pose(seat); seated = true; out01 = 0; },
+    place() {
+      if (system) { flight = null; camera.position.copy(SYSTEM); camera.quaternion.copy(systemTurn); return; }
+      if (!directing) clock = RISE; place(); lastAngle = bodies.Earth.angle; pose(seat); seated = true; out01 = 0;
+    },
     set rise(v) { clock = v * RISE; },
     set clock(v) { clock = v; },
   };

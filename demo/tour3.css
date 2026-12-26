@@ -220,9 +220,9 @@ html:not(.mobile-device) .left:has(#legendText.active) .obj-toggle {
 /* ---- while the Sun rises (framing.js) the buttons over the 3D view step
    back. A pointer over the view, the keyboard or the end of the shot brings
    them forward again; they stay clickable all along. */
-.left .controls, .left .t3-replay, .left .m-help, .left .obj-toggle, .left .m-expand, .left .map-btn { transition: opacity .8s ease; }
+.left .controls, .left .t3-replay, .left .m-help, .left .obj-toggle, .left .m-expand, .left .map-btn, .left .view-switch { transition: opacity .8s ease; }
 @media (hover: hover) { .sunrise .left:not(:hover):not(:focus-within) { --quiet: .3; } }
 @media (hover: none) { .sunrise .left { --quiet: .45; } }
-.sunrise .left :is(.controls, .t3-replay, .m-help, .obj-toggle, .m-expand, .map-btn) {
+.sunrise .left :is(.controls, .t3-replay, .m-help, .obj-toggle, .m-expand, .map-btn, .view-switch) {
   opacity: var(--quiet, 1) !important; animation: none !important;
 }
