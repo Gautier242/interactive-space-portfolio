@@ -1376,7 +1376,7 @@ sun.userData.reticle = sunReticle;
 
 scene.add(sun);
 
-// Living sun: churning photosphere, corona, prominences, flares (sun-activity.js)
+// Living sun: photosphere, rays, eruptions (sun-activity.js)
 SunActivity.init(sun);
 sun.userData.spinSpeed = PlanetsReal.sunSpinSpeed();
 
@@ -1540,9 +1540,8 @@ function animate(stamp) {
   // pace, so 1x gives a year of about three minutes.
   const frames = dtFrame * 60;
   const step = animationSpeed * frames * 0.12;
-  // Living sun: advance activity at the sim rate, and spin the sun at its
-  // mapped real rotation rate so surface flares co-rotate.
-  SunActivity.update(dtFrame * animationSpeed * 2.0, simPlaying);
+  // The Sun erupts in real time and spins at its mapped real rotation rate.
+  SunActivity.update(dtFrame, simPlaying);
   if (simPlaying) {
     sun.rotation.y += (sun.userData.spinSpeed || 0.0027) * step;
   }

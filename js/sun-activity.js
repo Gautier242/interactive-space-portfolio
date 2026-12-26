@@ -3,8 +3,8 @@
 // Photograph-based photosphere with real limb darkening, shown as through a
 // solar filter: matte at every distance, so it never drowns the map. Only
 // `glare` (0..1, set by demo/framing.js near the Earth) makes it dazzle.
-// Around it one shader draws the corona, the prominences on the limb and the
-// coronal mass ejections; each one starts with a flare on the surface.
+// Around it one shader draws the rays of the corona and, every two or three
+// seconds, an eruption that starts with a flare on the surface.
 // Exposes window.SunActivity = { init, update, erupt, glare }.
 // ============================================================================
 (function () {
@@ -14,11 +14,11 @@
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SUN_R = 18;               // matches the sun sphere radius in app.js
-  var clock = 0;                // internal seconds, advanced by update(dt)
+  var clock = 0;                // seconds, advanced by update(dt)
 
   var photosphereMat = null;
   var haloMat = null;
-  var ERUPTION = 18, PAUSE = 7;  // clock seconds (the clock runs at twice real time)
+  var ERUPTION = 1.8, PAUSE = 1;   // seconds, whatever the speed of time
   var phase = -0.2;             // of the current eruption: 0..1, negative while quiet
   var axis = { value: null };   // world direction it leaves in, shared by both shaders
 
@@ -72,7 +72,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // Corona, prominences and mass ejections: one quad facing the camera, in
+  // Corona and eruptions: one quad facing the camera, in
   // units of the Sun's radius. The sphere itself hides what is behind it.
   // --------------------------------------------------------------------------
   function makeHalo(sun) {
@@ -108,33 +108,21 @@
           float r = length(vDir) / vLimb, h = max(r - 1.0, 0.0);
           if (r < 0.9 || r > 6.0) discard;
           vec3 d = normalize(vDir);
-          // corona: tight at the limb, thin streamers further out
+          // corona: thin streamers, and next to nothing burning at the limb
           float rays = pow(fbm(d * 4.0 + uTime * 0.01), 2.0) * 2.2;
-          vec3 c = vec3(1.0, 0.62, 0.30) * (0.17 * exp(-h * 13.0) + 0.10 * rays * exp(-h * 2.4)) * (1.0 + 1.5 * uGlare);
-          // prominences: glowing gas standing on the limb
-          float p = smoothstep(0.54, 0.72, noise(d * 5.0 + vec3(uTime * 0.012)));
-          float gas = threads(d * 13.0 + vec3(0.0, h * 9.0 - uTime * 0.03, h * 6.0));
-          c += vec3(1.0, 0.24, 0.05) * p * (0.25 + 1.6 * gas) * exp(-h * 15.0) * 0.9;
-          // mass ejection: bright front, dark cavity, bright core of cool gas
+          vec3 c = vec3(1.0, 0.62, 0.30) * (0.05 * exp(-h * 8.0) + 0.10 * rays * exp(-h * 2.4)) * (1.0 + 1.5 * uGlare);
+          // eruption: a loop of gas and a jet leave the limb, tear and fall back
           if (uPhase > 0.0) {
-            float grow = 0.05 + 0.50 * uPhase;   // half a solar radius high at the most
-            float up = (r * dot(d, uAxis) - 1.0) / grow;                      // 0 at the surface, 1 at the front
-            float side = r * dot(d, normalize(cross(uAxis, cameraPosition))) / grow;
-            float open = 0.30 + 0.70 * sqrt(clamp(up, 0.0, 1.0));             // narrow foot, wide head
-            float a = side / open;
-            // turbulence: nothing in it is a clean curve
-            vec3 w = vec3(a * 3.2, up * 3.2, uTime * 0.04);
-            a += (fbm(w) - 0.5) * 0.34; up += (fbm(w + 19.0) - 0.5) * 0.30 * smoothstep(0.0, 0.4, up);
-            // strands run from the foot to the front
-            float strands = threads(vec3(a * 11.0, up * 2.4, 5.0)), n = fbm(vec3(a * 9.0, up * 9.0, 2.0));
-            float e = length(vec2((up - 0.5) / 0.5, a / 0.46));
-            float inside = 1.0 - smoothstep(0.80, 1.08, e);
-            float front = bell((e - 0.96) / (e > 0.96 ? 0.13 : 0.24)) * (0.10 + 0.90 * smoothstep(0.15, 0.9, up)) * (0.35 + 1.1 * n);
-            float body = inside * (0.05 * n + 0.10 * strands) * smoothstep(0.0, 0.3, up);
-            float core = inside * bell((up - 0.36 - 0.5 * a * a - (n - 0.5) * 0.3) / 0.13) * bell(a / 0.22) * (0.9 * n + 1.1 * strands);
-            float legs = inside * bell((abs(a) - 0.16) / 0.06) * step(0.0, up) * (1.0 - smoothstep(0.1, 0.45, up)) * (0.2 + strands);
-            float life = smoothstep(0.0, 0.06, uPhase) * pow(1.0 - uPhase, 1.4);
-            c += life * (vec3(1.0, 0.60, 0.32) * (front * (0.42 + 0.35 * strands) + body) + vec3(1.0, 0.33, 0.10) * (core + legs));
+            float grow = 0.06 + 0.42 * sin(3.1416 * pow(uPhase, 0.6));        // in solar radii
+            float side = r * dot(d, normalize(cross(uAxis, cameraPosition))) / grow, up = h / grow;
+            float ahead = smoothstep(0.0, 0.3, dot(d, uAxis));
+            vec3 w = vec3(side * 2.6, up * 2.6 - uPhase * 2.0, 3.0);          // nothing in it is a clean curve
+            float a = side + (fbm(w) - 0.5) * 0.7 * up, u = up + (fbm(w + 19.0) - 0.5) * 0.35;
+            float strands = threads(vec3(a * 6.0, u * 2.0 - uPhase * 3.0, 5.0));
+            float loop = bell((length(vec2(a / 0.55, u)) - 0.85) / (0.10 + 0.10 * uPhase)) * (0.35 + 1.3 * strands);
+            float jet = bell(a / (0.10 + 0.16 * u)) * (1.0 - smoothstep(0.35, 1.15, u)) * (0.5 + 1.2 * strands);
+            float life = smoothstep(0.0, 0.08, uPhase) * (1.0 - smoothstep(0.6, 1.0, uPhase));
+            c += life * ahead * (vec3(1.0, 0.42, 0.13) * loop + vec3(1.0, 0.58, 0.26) * jet);
           }
           gl_FragColor = vec4(c * (1.0 - smoothstep(3.5, 6.0, r)), 1.0);
         }`
@@ -173,8 +161,7 @@
   }
 
   function update(dt, playing) {
-    // capped: at a year per second the planets race, the gas must not
-    dt = reducedMotion || !playing ? 0 : Math.min(dt, 0.08);
+    dt = reducedMotion || !playing ? 0 : dt;
     clock += dt;
     var before = phase;
     phase += dt / (phase < 0 ? PAUSE : ERUPTION);
@@ -188,5 +175,5 @@
     photosphereMat.uniforms.uFlash.value = phase < 0 ? 0 : Math.min(1, phase / 0.03) * Math.exp(-phase * 7);
   }
 
-  window.SunActivity = { init: init, update: update, erupt: erupt, glare: 0 };
+  window.SunActivity = { init: init, update: update, erupt: erupt, glare: 0, get phase() { return phase; } };
 })();

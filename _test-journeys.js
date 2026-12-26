@@ -838,7 +838,7 @@ async function matteSun(browser) {
       const g = new OffscreenCanvas(600, 640).getContext('2d');
       g.drawImage(img, 0, 0);
       const d = g.getImageData(0, 0, 600, 640).data, X = at.x, Y = at.y - 130;
-      let disc = 0, white = 0, light = 0, limb = 0, outside = 0;
+      let disc = 0, white = 0, light = 0, limb = 0, ring = 0, ringN = 0, outside = 0;
       const row = { on: [], off: [] };
       for (let y = 0; y < 640; y++) for (let x = 0; x < 600; x++) {
         const i = (y * 600 + x) * 4, r = Math.hypot(x - X, y - Y) / at.px, l = (d[i] + d[i + 1] + d[i + 2]) / 3;
@@ -852,7 +852,7 @@ async function matteSun(browser) {
       }
       // the median: a planet on that line is not a ray
       const mid = a => a.sort((u, v) => u - v)[a.length >> 1];
-      return { white: white / disc, light: light / disc, ray: mid(row.on) - mid(row.off), limb, outside };
+      return { white: white / disc, light: light / disc, ray: mid(row.on) - mid(row.off), limb, ring: ring / ringN, outside };
     }, [png, at]);
   };
   for (const dist of [160, 420, 900]) {
@@ -862,7 +862,9 @@ async function matteSun(browser) {
     assert(s.ray < 6, `no ray crosses the map from ${dist}: +${s.ray.toFixed(1)}`);
   }
   // eruptions also start by themselves: a negative phase keeps the first look quiet
-  const quiet = await look(160, -0.9), burst = await look(160, 0.35);
+  const quiet = await look(160, -1), burst = await look(160, 0.1);
+  // between two eruptions nothing burns round the disc (the owner's wish, 26/12)
+  assert(quiet.ring < 62, `no ring of fire: ${quiet.ring.toFixed(1)}`);
   assert(burst.limb > quiet.limb * 1.03, `an eruption leaves the Sun: ${quiet.limb | 0} -> ${burst.limb | 0}`);
   const late = await look(160, 0.8);
   for (const b of [burst, late]) assert(b.outside < quiet.outside * 1.05, `and stays small beside it: ${quiet.outside | 0} -> ${b.outside | 0}`);
@@ -886,6 +888,7 @@ async function speedMenu(browser) {
   assert.ok(m.off < 1.5, 'menu centred on its button: ' + m.off);
   assert.ok(m.radius >= 20, 'menu as round as the bar: ' + m.radius);
   assert.strictEqual(m.on, '2x', 'current speed is marked');
+        if (r > 1.04 && r < 1.12) { ring += l; ringN++; }
   assert.deepStrictEqual(p.errors, []);
   await p.close();
 }
@@ -908,6 +911,16 @@ async function movableBar(browser) {
   };
   await drag(1200, 5);
   await inside('.controls', 'bar in the top right corner');
+  // one every two or three seconds, whatever the speed of time
+  const starts = await p.evaluate(() => new Promise(done => {
+    animationSpeed = 6; SunActivity.erupt(0.01);
+    const t0 = performance.now(), at = []; let was = 1;
+    (function look() {
+      const p = SunActivity.phase; if (was < 0 && p >= 0) at.push(performance.now() - t0); was = p;
+      performance.now() - t0 < 9000 ? requestAnimationFrame(look) : done(at);
+    })();
+  }));
+  assert(starts.length >= 2 && starts[1] - starts[0] > 1900 && starts[1] - starts[0] < 4000, `eruptions at ${starts.map(Math.round)} ms`);
   assert.ok((await box('.controls')).y < 250, 'bar went up');
   await p.click('#btnSpeed');
   await inside('#speedDropdown', 'speed menu near the top');
