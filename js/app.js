@@ -148,7 +148,13 @@ const PUBS = [
     authors: "<strong>G. Bardi</strong>, T. Lu, E. Chow",
     venue: "International Astronautical Congress 2024", 
     links: [{t: "Link to full paper ", u: "https://www.researchgate.net/publication/388579787_Digital_Twin_and_Physics_Informed_Machine_Learning_for_Rover_Motion_Simulation"}],
-    img: "images/rover-1000.webp"
+    img: "images/rover-1000.webp",
+    steps: [
+      ["images/rover-step1.webp", "The simulation", "A full simulation of the rover on loose soil is accurate, but takes about 90 minutes."],
+      ["images/rover-step2.webp", "The equations", "Newton’s second law gives a first estimate of the position in an instant, but not a precise one."],
+      ["images/rover-step3.webp", "The network", "A small neural network learns to correct this estimate, with the full simulations as reference."],
+      ["images/rover-step4.webp", "The result", "On a slope it had never seen, the error fell from 1.9 m to 6.1 cm."],
+    ]
   },
   { 
     id: "lunarfm", 
