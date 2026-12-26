@@ -178,8 +178,8 @@ const PUBS = [
             {t: "Link to website and technical presentation", u: "https://lunarlab.ai/"}],
     img: "images/lunarlab2-1000.webp",
     steps: [
-      ["images/lunarfm-step1.webp", "The idea", "One model learns from the data of several lunar missions, then helps map the resources of the Moon."],
-      ["images/lunarfm-step2.webp", "The maps", "Six instruments, three missions. Each map shows a different property of the Moon."],
+      ["images/lunarfm-step1.webp", "The idea", "One model learns from several lunar missions, then helps map lunar resources."],
+      ["images/lunarfm-step2.webp", "The maps", "Six instruments, three missions. Each one sees the Moon in its own way."],
       ["images/lunarfm-step3.webp", "The training", "We hide most of each map, and the model learns to rebuild it. Three of its seven inputs are shown here."],
       ["images/lunarfm-step4.webp", "The regions", "Grouping what the model learned brings out known regions of the Moon, without giving it their names."],
       ["images/lunarfm-step5.webp", "The minerals", "From what LunarFM learned, a simple model predicts where titanium is on the Moon."],
@@ -276,6 +276,7 @@ const PUBS = [
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
     img: "images/megsai-1000.webp",
     steps: [
+      ["images/megsai-step0.webp", "The idea", "From images of the Sun, estimate the strength of its light at each wavelength."],
       ["images/megsai-step1.webp", "The images", "The Solar Dynamics Observatory photographs the Sun at several wavelengths."],
       ["images/megsai-step2.webp", "The model", "MEGS-AI learns the link between these images and the light measured at the same time."],
       ["images/megsai-step3.webp", "The spectrum", "The goal: the Sun’s light at each wavelength. Curve from Szenicer et al. (2019)."],
@@ -301,6 +302,7 @@ const PUBS = [
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
     img: "images/SUNERF-1000.webp",
     steps: [
+      ["images/sunerfs-step0.webp", "The idea", "From flat images of the Sun, rebuild its corona in three dimensions."],
       ["images/sunerfs-step1.webp", "The rays", "Each pixel of a solar image is a line of sight through the corona. Points are sampled along it."],
       ["images/sunerfs-step2.webp", "The network", "For each point, a neural network receives the position and the time."],
       ["images/sunerfs-step3.webp", "The light", "It estimates how much light the corona emits and absorbs at that point."],
