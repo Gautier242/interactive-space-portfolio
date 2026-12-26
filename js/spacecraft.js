@@ -471,6 +471,21 @@
     body180.rotation.y = Math.PI;
     g.add(body180);
 
+    // moon dust: everything gets greyer toward the ground
+    var DUST = new THREE.Color(0x7d766b), CLEAN = new THREE.Color(0xffffff), tint = new THREE.Color(), at = new THREE.Vector3();
+    body180.traverse(function (o) {
+      if (!o.isMesh || o.isInstancedMesh || o.material === lamp) return;
+      o.updateMatrix();
+      var inWheel = o.parent !== body180, p = o.geometry.attributes.position, col = [];
+      for (var k = 0; k < p.count; k++) {
+        var h = inWheel ? 0 : at.fromBufferAttribute(p, k).applyMatrix4(o.matrix).y;
+        tint.copy(DUST).lerp(CLEAN, Math.min(1, Math.max(0, (h - 0.5) / 1.1)));
+        col.push(tint.r, tint.g, tint.b);
+      }
+      o.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      o.material.vertexColors = true;
+    });
+
     g.scale.set(0.36, 0.36, 0.36);
     return g;
   }
