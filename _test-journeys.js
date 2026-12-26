@@ -582,6 +582,13 @@ async function shortText(browser, opts) {
       wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
   }));
   assert.strictEqual(all.length, 9);
+  // Credit: one contributor among colleagues, never the sole author of the work.
+  const claims = await p.evaluate(() => PUBS.flatMap(x => {
+    const text = [x.summary, x.desc, x.extendedDesc, ...(x.brief || []).flat()].join(' ');
+    const alone = text.match(/\bI (then )?(built|developed|created|designed|studied|trained)\b|\bour SuNeRF|^(Built|Created|Developed|Performed) /g) || [];
+    return alone.length || (x.id !== 'about' && !/\bI contributed\b/.test(x.summary)) ? [[x.id, ...alone]] : [];
+  }));
+  assert.deepStrictEqual(claims, [], 'the team is credited');
   assert.deepStrictEqual(all.filter(x => x.vague), [], 'a link says where it goes');
   assert.deepStrictEqual(all.filter(x => x.heads < 3 || x.words <= 40 || x.words > 130 || x.lead > 45 || x.lost || x.pressHidden || x.wide > 1), [], 'short text on every project');
   // Space drives VIPER on the Moon, except on the fold's own button.
