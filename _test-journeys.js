@@ -583,7 +583,8 @@ async function matteSun(browser) {
     assert(s.white < 0.03, `the Sun is not a white disc from ${dist}: ${(s.white * 100).toFixed(0)}% white`);
     assert(s.ray < 6, `no ray crosses the map from ${dist}: +${s.ray.toFixed(1)}`);
   }
-  const quiet = await look(160), burst = await look(160, 0.35);
+  // eruptions also start by themselves: a negative phase keeps the first look quiet
+  const quiet = await look(160, -0.9), burst = await look(160, 0.35);
   assert(burst.outside > quiet.outside * 1.08, `an eruption leaves the Sun: ${quiet.outside | 0} -> ${burst.outside | 0}`);
   assert(!p.errors.length, p.errors.join('\n'));
   await p.context().close();
