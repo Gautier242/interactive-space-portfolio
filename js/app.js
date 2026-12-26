@@ -197,7 +197,7 @@ const PUBS = [
     key: ["~100 t", "spacecraft reused as a Moon base"],
     brief: [
       ["The idea", "A lander that has already reached the Moon can become a ready-made building. NASA had reused existing structures before, as with Skylab. We applied the same idea to Starship."],
-      ["What we studied", "How to reinforce and insulate the ship, recycle air and water for months, protect the crew from radiation with water or lunar soil, and arrange a livable space. We also estimated the launches needed and imagined rovers to do the conversion."],
+      ["What we worked on", "How to reinforce and insulate the ship, recycle air and water for months, protect the crew from radiation with water or lunar soil, and arrange a livable space. We also estimated the launches needed and imagined rovers to do the conversion."],
       ["The conclusion", "Our analysis found the concept technically feasible. Reusing the lander could save cost and time in humanity’s return to the Moon."],
     ],
     inst: "INTERNATIONAL SPACE UNIVERSITY (ISU)", 
@@ -216,7 +216,7 @@ const PUBS = [
   { 
     id: "hwo", 
     title: "Habitable Worlds Observatory: AI/ML", 
-    summary: "As a member of the AI working group for the Habitable Worlds Observatory, I studied how machine learning could help run this future NASA telescope and analyze its data.",
+    summary: "As a member of the AI working group for the Habitable Worlds Observatory, I contributed to the design of machine learning tools for this future NASA telescope, to help run the mission and analyze its data.",
     brief: [
       ["The goal", "The Habitable Worlds Observatory is NASA’s next flagship exoplanet mission. It aims to take direct images of Earth-sized planets in the habitable zone, and to look for possible signs of life."],
       ["What I worked on", "For operations: how AI could schedule observations and calibrations on its own, to make the most of telescope time. For data analysis: how it could separate a planet’s light from the overwhelming light of its star, and spot clues in its atmosphere."],
