@@ -466,7 +466,7 @@ async function keyboard(browser) {
   await p.keyboard.up('ArrowRight');
 
   await p.click('.pub-card[data-id="isu"]'); await detailOpen(p); await p.waitForTimeout(2500);
-  await p.click('.detail-view p');
+  await p.click('.detail-view p:not([hidden])');
   a = await pose(); await hold('ArrowDown'); await hold('+', 150);
   assert.ok(gap(a, await pose()) < 0.01, 'keys belong to the text once it is clicked');
   assert.deepStrictEqual(p.errors, []);
