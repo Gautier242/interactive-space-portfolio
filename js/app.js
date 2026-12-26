@@ -274,7 +274,12 @@ const PUBS = [
     authors: "<strong>G. Bardi</strong>, B. Isola, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
-    img: "images/megsai-1000.webp"
+    img: "images/megsai-1000.webp",
+    steps: [
+      ["images/megsai-step1.webp", "The images", "The Solar Dynamics Observatory photographs the Sun at several wavelengths."],
+      ["images/megsai-step2.webp", "The model", "MEGS-AI learns the link between these images and the light measured at the same time."],
+      ["images/megsai-step3.webp", "The spectrum", "The goal: the strength of the Sun’s light at each wavelength. Example spectrum from Szenicer et al. (2019)."],
+    ]
   },
   { 
     id: "sunerfs", 
