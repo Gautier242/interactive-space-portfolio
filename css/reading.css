@@ -104,6 +104,19 @@ html .detail-image:not(.about-image) { margin-bottom: 6px; }
 .to-full[hidden] { display: none; }
 .to-full:hover { text-decoration: underline; text-underline-offset: 3px; }
 html:has(.full-text) :is(.detail-title, .detail-lead, #detailImg, #detailDesc > :not(.full-text)) { cursor: pointer; }
+/* a figure told in steps: one button and one sentence per picture */
+.fig-steps { margin: 4px 0 10px; }
+.fig-steps[hidden] { display: none; }
+.fig-steps .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fig-steps button {
+  min-height: 36px; padding: 6px 14px; cursor: pointer; border: 1px solid var(--r-accent); border-radius: 999px;
+  background: none; color: var(--r-accent); font-family: inherit; font-weight: 600; font-size: calc(13.5px * var(--list-font-scale)); line-height: 1.3;
+}
+.fig-steps button:hover { background: var(--r-hover); }
+.fig-steps button[aria-pressed="true"] { background: var(--r-accent); color: var(--r-page); }
+.fig-steps .play { min-width: 76px; border-color: var(--r-soft); color: var(--r-strong); }
+.fig-steps p { margin: 10px 0 0; min-height: 3em;   /* two lines: the page must not jump between steps */
+  font-size: calc(15.5px * var(--list-font-scale)); line-height: 1.5; color: var(--r-strong); }
 .fig-full { display: block; width: fit-content; margin: 0 0 22px; font-size: calc(12.5px * var(--list-font-scale)); color: var(--r-accent); }
 .about-image + .fig-full { display: none; }
 

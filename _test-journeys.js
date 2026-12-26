@@ -578,6 +578,63 @@ async function moonClicks(browser, opts) {
   await p.context().close();
 }
 
+// a figure told in steps: it plays by itself, and one press puts the reader in charge
+async function figureSteps(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const now = () => p.evaluate(() => ({
+    img: document.getElementById('detailImg').src.split('/').pop(),
+    full: document.getElementById('figFull').href.split('/').pop(),
+    on: [...document.querySelectorAll('#figSteps [aria-pressed]')].map(b => b.getAttribute('aria-pressed')).indexOf('true'),
+    text: (document.querySelector('#figSteps p') || {}).textContent }));
+  await p.evaluate(() => openProjectById('swot'));
+  await p.waitForSelector('#figSteps [aria-pressed]');
+  const first = await now();
+  assert.strictEqual(first.on, 0, 'opens on the first step');
+  await p.waitForFunction(() => document.querySelectorAll('#figSteps [aria-pressed]')[1].getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
+  const seen = new Set();
+  const steps = p.locator('#figSteps [aria-pressed]');
+  assert.strictEqual(await steps.count(), 4);
+  for (let i = 3; i >= 0; i--) {
+    await steps.nth(i).click();
+    await p.waitForFunction(n => document.getElementById('detailImg').src.endsWith(PUBS.find(x => x.id === 'swot').steps[n][0]), i);
+    const s = await now();
+    assert.strictEqual(s.on, i);
+    assert.strictEqual(s.full, s.img, 'the full size link follows the step');
+    assert.ok(s.text.length > 20, 'a sentence says what the step shows');
+    seen.add(s.img + s.text);
+    const h = await steps.nth(i).evaluate(b => b.getBoundingClientRect().height);
+    assert.ok(h >= 32, 'step button easy to press: ' + h);
+  }
+  assert.strictEqual(seen.size, 4, 'four pictures, four sentences');
+  await p.waitForTimeout(6500);
+  assert.strictEqual((await now()).on, 0, 'a chosen step stays');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by day');
+  await p.click('.read-mode');
+  await p.waitForTimeout(400);
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
+  await p.click('#figSteps .play');
+  await p.waitForFunction(() => document.querySelectorAll('#figSteps [aria-pressed]')[1].getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
+  await p.click('#figSteps .play');
+  await p.waitForTimeout(6500);
+  assert.strictEqual((await now()).on, 1, 'pause holds the step');
+  // leaving while it plays: the next project keeps its own figure
+  await p.click('#figSteps .play');
+  await p.evaluate(() => openProjectById('rover'));
+  await p.waitForTimeout(6500);
+  const other = await now();
+  assert.match(other.img, /^rover/); assert.match(other.full, /^rover/);
+  assert.ok(!await p.isVisible('#figSteps'), 'no steps on a single figure');
+  // reduced motion: nothing moves until asked
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.evaluate(() => openProjectById('swot'));
+  await p.waitForTimeout(6500);
+  assert.strictEqual((await now()).on, 0, 'still with reduced motion');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 // a project opens on its short text, and its detailed text is never folded away
 async function shortText(browser, opts) {
   const p = await open(browser, opts);
@@ -940,6 +997,8 @@ async function rockGame(browser, opts) {
     'clicks on the Moon': () => moonClicks(browser, { viewport: { width: 1440, height: 900 } }),
     'short text': () => shortText(browser, { viewport: { width: 1440, height: 900 } }),
     'short text, phone': () => shortText(browser, devices['iPhone 13']),
+    'figure steps': () => figureSteps(browser, { viewport: { width: 1440, height: 900 } }),
+    'figure steps, phone': () => figureSteps(browser, devices['iPhone 13']),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),
     'shared project links': () => deepLinks(browser, IDS),
   };

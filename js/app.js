@@ -121,10 +121,13 @@ const PUBS = [
     // venue: "AGU 2024",
     links: [{t: "Accepted for oral presentation - link to abstract", u: "https://agu.confex.com/agu/agu24/meetingapp.cgi/Paper/1655008"}],
     img: "images/swot-1000.webp",
-    // 84-frame animated WebP, 3 MB. Only the detail view is big enough to read
-    // the slides, so the list gets the still first frame via img/srcset above
-    // and the animation loads on click.
-    imgAnimated: "images/swot.webp"
+    // The figure told in steps (demo/figure.js): file, button, sentence.
+    steps: [
+      ["images/swot-step1.webp", "The satellite", "SWOT measures the height of the ocean surface from orbit."],
+      ["images/swot-step2.webp", "The images", "Internal waves leave faint curved lines in the images of the ocean surface."],
+      ["images/swot-step3.webp", "The detections", "The pipeline marks in red the areas where it finds solitons."],
+      ["images/swot-step4.webp", "The world map", "Each dot is a place where solitons were detected."],
+    ]
   },
   { 
     id: "rover", 
@@ -522,23 +525,10 @@ function showDetail(item) {
   
   // sizes/srcset before src, so the browser picks the variant on the first pass
   // rather than fetching the 1000w fallback and then correcting itself.
-  // imgAnimated wins here when present: it is too heavy for the list, but this
-  // is the only view large enough to read it.
   detailImg.sizes = '(max-width: 800px) 95vw, 1000px';
   detailImg.srcset = window.imgSrcset(item.img);
   detailImg.src = item.img;
   detailImg.alt = item.title;
-  // the animation weighs megabytes: the still holds its place until it is there
-  detailImg.dataset.for = item.id;
-  if (item.imgAnimated) {
-    const moving = new Image();
-    moving.onload = () => {
-      if (detailImg.dataset.for !== item.id) return;
-      detailImg.srcset = '';
-      detailImg.src = item.imgAnimated;
-    };
-    moving.src = item.imgAnimated;
-  }
   detailImg.onerror = function() {
     this.onerror = null;
     this.srcset = '';
@@ -571,7 +561,7 @@ function showDetail(item) {
       + press
       + `<section class="full-text" tabindex="-1"><h4>Detailed description</h4>${full.filter(p => !p.includes('press-row')).join('')}</section>`;
   document.getElementById('toFull').hidden = !item.brief;
-  document.getElementById('figFull').href = item.imgAnimated || item.img;
+  document.getElementById('figFull').href = item.img;
   document.getElementById('detailFacts').innerHTML = factsFor(item)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   
@@ -618,6 +608,7 @@ function showDetail(item) {
   
   detailView.classList.add('active');
   detailView.scrollTop = 0;   // each project opens on its title
+  window.figureSteps?.(item);
 }
 
 function showAbout() {
