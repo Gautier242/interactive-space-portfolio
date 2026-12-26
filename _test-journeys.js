@@ -649,7 +649,7 @@ async function stepPictures(browser) {
     says: x.steps.map(s => s[2]),
     sizes: await Promise.all(x.steps.map(s => new Promise(ok => { const i = new Image();
       i.onload = () => ok(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => ok('missing ' + s[0]); i.src = s[0]; }))) }))));
-  assert.deepStrictEqual(told.map(t => t.id).sort(), ['isu', 'lunarfm', 'rover', 'swot']);
+  assert.deepStrictEqual(told.map(t => t.id).sort(), ['isu', 'lunarfm', 'rover', 'sunerfs', 'swot']);
   for (const t of told) {
     assert.strictEqual(new Set(t.sizes).size, 1, t.id + ': ' + t.sizes);
     assert.match(t.sizes[0], /^\d+x\d+$/, t.id);

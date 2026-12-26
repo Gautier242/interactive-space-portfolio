@@ -294,7 +294,14 @@ const PUBS = [
     authors: "B. Isola, <strong>G. Bardi</strong>, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
-    img: "images/SUNERF-1000.webp"
+    img: "images/SUNERF-1000.webp",
+    steps: [
+      ["images/sunerfs-step1.webp", "The rays", "Each pixel of a solar image is a line of sight through the corona. Points are sampled along it."],
+      ["images/sunerfs-step2.webp", "The network", "For each point, a neural network receives the position and the time."],
+      ["images/sunerfs-step3.webp", "The light", "It estimates how much light the corona emits and absorbs at that point."],
+      ["images/sunerfs-step4.webp", "The pixel", "Adding up the points along the line gives the predicted brightness of the pixel."],
+      ["images/sunerfs-step5.webp", "The learning", "The prediction is compared with the real image, and the network is corrected until they match."],
+    ]
   }
 ];
 
