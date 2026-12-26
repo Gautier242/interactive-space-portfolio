@@ -535,7 +535,11 @@ async function dayAndNight(browser, opts) {
 
 async function projectsFirst(browser) {
   const panel = p => p.evaluate(() => document.querySelector('.right').getBoundingClientRect().width / innerWidth);
-  const settle = p => p.waitForTimeout(700);
+  // then the width animation itself: a busy machine can stretch it past 700 ms
+  const settle = async p => {
+    await p.waitForTimeout(700);
+    await p.evaluate(() => Promise.all(document.querySelector('.right').getAnimations().map(a => a.finished)));
+  };
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     const p = await open(browser, { viewport: { width, height } });
     await p.click('.wel-go');
