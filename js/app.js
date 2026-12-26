@@ -82,7 +82,7 @@ const PUBS = [
   { 
     id: "mit", 
     title: "Signal processing and clustering with ML for smart fiber data from the ISS", 
-    summary: "At the MIT Media Lab, I built a pipeline that sorts the signals of smart fibers flown on the International Space Station, to find those most likely caused by real micrometeorite impacts.",
+    summary: "At the MIT Media Lab, I combined traditional signal analysis with AI to better understand what caused the signals recorded by smart fibers on the International Space Station, and to find those most likely caused by real micrometeorite impacts.",
     key: ["100,000+", "signals recorded in orbit"],
     brief: [
       ["The problem", "Fibers that turn a shock into an electrical signal are woven into an outer insulation layer, to detect micrometeorites hitting the Station. The instrument, designed by Dr. Juliana Cherston during a PhD thesis, recorded far more signals than anyone could check by hand."],
@@ -150,7 +150,7 @@ const PUBS = [
   { 
     id: "lunarfm", 
     title: "Lunar Foundation Model", 
-    summary: "Team project: one AI model that learns from several maps of the Moon at once (gravity, topography, minerals, radar) and can then be asked questions about it.",
+    summary: "One AI model that learns from several maps of the Moon at once (gravity, topography, minerals, radar) and can then be asked questions about it.",
     brief: [
       ["The problem", "Missions such as GRAIL, LRO and Clementine each measured different properties of the Moon. Studied separately, these datasets do not show how the properties relate, for example surface minerals and gravity."],
       ["What we did", "We trained a visual transformer on all of them together. It learns by filling in hidden parts of the maps, and sums up what it learned in compact numerical descriptions, called embeddings."],
@@ -193,7 +193,7 @@ const PUBS = [
   { 
     id: "isu", 
     title: "From Spacecraft to Habitat: Starship HLS", 
-    summary: "Team project: the first concept for turning the Starship lunar lander (HLS) into a permanent habitat on the Moon, from its structure to daily life on board.",
+    summary: "The first concept for turning the Starship lunar lander (HLS) into a permanent habitat on the Moon, from its structure to daily life on board.",
     key: ["~100 t", "spacecraft reused as a Moon base"],
     brief: [
       ["The idea", "A lander that has already reached the Moon can become a ready-made building. NASA had reused existing structures before, as with Skylab. We applied the same idea to Starship."],
@@ -236,7 +236,7 @@ const PUBS = [
   { 
     id: "megsai", 
     title: "MEGS‑AI: EUV from AIA", 
-    summary: "Team project: an AI model that estimates the Sun’s extreme ultraviolet (EUV) light from images alone, for the times when no instrument measures it directly.",
+    summary: "An AI model that estimates the Sun’s extreme ultraviolet (EUV) light from images alone, for the times when no instrument measures it directly.",
     brief: [
       ["The problem", "EUV light is a key input for predicting satellite drag, changes in the Earth’s ionosphere and radiation doses for astronauts. But it is not measured directly at all times."],
       ["What we did", "We trained neural networks, including a type called KAN, on past data where both solar images and EUV measurements existed. The model takes images from the Solar Dynamics Observatory and gives an estimated spectrum."],
@@ -256,7 +256,7 @@ const PUBS = [
   { 
     id: "sunerfs", 
     title: "SuNeRFs: 4D Solar Corona", 
-    summary: "Team project: a model that rebuilds the Sun’s outer atmosphere, the corona, in 3D and over time, from images taken by several spacecraft.",
+    summary: "A model that rebuilds the Sun’s outer atmosphere, the corona, in 3D and over time, from images taken by several spacecraft.",
     brief: [
       ["The problem", "Spacecraft see the Sun from only a few positions. Scientists have no image of the corona from other angles, or at times when nothing was observing it."],
       ["What we did", "We started from SuNeRF, an existing 3D model of the Sun based on NeRF, a technique that turns photos into 3D scenes. We added more physics, so that it predicts temperature and density as well as the emission and absorption of light."],
