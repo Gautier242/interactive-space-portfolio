@@ -170,7 +170,14 @@ const PUBS = [
     links: [{t: "ICLR 2026 workshop paper (OpenReview)", u: "https://openreview.net/forum?id=qL3urVXklF"},
             {t: "LunarFM: A Shared Multimodal Representation of the Moon’s Surface (arXiv:2607.22408)", u: "https://arxiv.org/abs/2607.22408"},
             {t: "Link to website and technical presentation", u: "https://lunarlab.ai/"}],
-    img: "images/lunarlab2-1000.webp"
+    img: "images/lunarlab2-1000.webp",
+    steps: [
+      ["images/lunarfm-step1.webp", "The idea", "One model learns from the data of several lunar missions, then helps map the resources of the Moon."],
+      ["images/lunarfm-step2.webp", "The maps", "Six instruments, three missions. Each map shows a different property of the Moon."],
+      ["images/lunarfm-step3.webp", "The training", "We hide most of each map, and the model learns to rebuild it. Three of its seven inputs are shown here."],
+      ["images/lunarfm-step4.webp", "The regions", "Grouping what the model learned brings out known regions of the Moon, without giving it their names."],
+      ["images/lunarfm-step5.webp", "The minerals", "A simple model, trained on what LunarFM learned, predicts where titanium is. Above, the reference map."],
+    ]
   },
   { 
     id: "esa", 

@@ -628,16 +628,33 @@ async function figureSteps(browser, opts) {
   assert.strictEqual((await now()).on, 1, 'pause holds the step');
   // leaving while it plays: the next project keeps its own figure
   await p.click('#figSteps .play');
-  await p.evaluate(() => openProjectById('rover'));
+  await p.evaluate(() => openProjectById('hwo'));
   await p.waitForTimeout(6500);
   const other = await now();
-  assert.match(other.img, /^rover/); assert.match(other.full, /^rover/);
+  assert.match(other.img, /^hwo/); assert.match(other.full, /^hwo/);
   assert.ok(!await p.isVisible('#figSteps'), 'no steps on a single figure');
   // reduced motion: nothing moves until asked
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.evaluate(() => openProjectById('swot'));
   await p.waitForTimeout(6500);
   assert.strictEqual((await now()).on, 0, 'still with reduced motion');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
+// every picture of a story loads, and all share one size so the page never jumps
+async function stepPictures(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  const told = await p.evaluate(() => Promise.all(PUBS.filter(x => x.steps).map(async x => ({ id: x.id,
+    says: x.steps.map(s => s[2]),
+    sizes: await Promise.all(x.steps.map(s => new Promise(ok => { const i = new Image();
+      i.onload = () => ok(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => ok('missing ' + s[0]); i.src = s[0]; }))) }))));
+  assert.deepStrictEqual(told.map(t => t.id).sort(), ['lunarfm', 'swot']);
+  for (const t of told) {
+    assert.strictEqual(new Set(t.sizes).size, 1, t.id + ': ' + t.sizes);
+    assert.match(t.sizes[0], /^\d+x\d+$/, t.id);
+    for (const s of t.says) assert.ok(s.length > 20 && s.length <= 130, t.id + ', sentence length: ' + s);
+  }
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
@@ -1007,6 +1024,7 @@ async function rockGame(browser, opts) {
     'short text, phone': () => shortText(browser, devices['iPhone 13']),
     'figure steps': () => figureSteps(browser, { viewport: { width: 1440, height: 900 } }),
     'figure steps, phone': () => figureSteps(browser, devices['iPhone 13']),
+    'step pictures': () => stepPictures(browser),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),
     'shared project links': () => deepLinks(browser, IDS),
   };

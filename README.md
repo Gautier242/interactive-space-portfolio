@@ -13,3 +13,6 @@ system to discover publications and projects.
   Copyright (c) 2015 Olaf Frohn, BSD 3-Clause
   ([licence](assets/textures/stars.LICENSE.txt))
 - Built with [three.js](https://threejs.org/) (MIT).
+- LunarFM figures (`images/lunarfm-step2.webp` to `lunarfm-step5.webp`): adapted (cropped, relabelled) from M. Girona-Mata
+  et al., "LunarFM: A Shared Multimodal Representation of the Moon's Surface",
+  [arXiv:2607.22408](https://arxiv.org/abs/2607.22408), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
