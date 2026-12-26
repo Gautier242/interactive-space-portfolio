@@ -104,6 +104,69 @@ async function sunAfterReset(browser, opts, mobile) {
   await p.context().close();
 }
 
+// The site opens inside the Station's Cupola: the Sun rises in the round
+// window, the Station itself is not in sight, and moving goes out into space.
+async function cupola(browser, opts, mobile) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  if (opts.fullMap) await p.click('.map-full');
+  await p.waitForTimeout(1200);
+  const look = () => p.evaluate(() => {
+    const left = document.getElementById('leftPanel'), w = left.clientWidth, h = left.clientHeight, g = Cupola.group;
+    const px = v => { v.project(camera); return new THREE.Vector2((v.x + 1) / 2 * w, (1 - v.y) / 2 * h); };
+    const mid = px(g.localToWorld(new THREE.Vector3(0, 0, -1))), rim = px(g.localToWorld(new THREE.Vector3(1, 0, -1)));
+    return { shown: g.visible, sun: px(sun.position.clone()).distanceTo(mid) / rim.distanceTo(mid), mid: mid.x / (w - coveredWidth()),
+      ring: rim.distanceTo(mid) / Math.min(w - coveredWidth(), h) * 2, iss: bodies.ISS.mesh.visible };
+  });
+  const inside = async what => {
+    const s = await look();
+    assert.ok(s.shown && !s.iss, what + ': in the Cupola, no Station outside ' + JSON.stringify(s));
+    assert.ok(Math.abs(s.mid - .5) < .02 && s.ring > .55 && s.ring < .9, what + ': the round window fills the free map ' + JSON.stringify(s));
+    return s;
+  };
+  for (const r of [.3, .6, 1]) {
+    await p.evaluate(r => { __framing.rise = r; }, r); await p.waitForTimeout(250);
+    const s = await inside('rise ' + r);
+    assert.ok(s.sun < .85, 'the Sun rises in the round window: ' + JSON.stringify(s));
+    assert.strictEqual(await p.evaluate(() => bodies.Mars.mesh.children.some(c => c.isLineSegments && c.visible)), false, 'no brackets on the opening view');
+  }
+  const gone = async what => {
+    await p.waitForTimeout(1800);
+    const s = await look();
+    assert.ok(!s.shown && s.iss, what + ' goes out into space ' + JSON.stringify(s));
+  };
+  const reset = () => p.evaluate(() => document.getElementById('btnReset').click());
+  if (mobile) await p.tap('#btnZoomIn');
+  else { await p.mouse.move(300, 450); await p.mouse.wheel(0, 120); }
+  await gone('moving');
+  await reset(); await p.waitForTimeout(1800); await inside('Reset');
+  await p.evaluate(() => showDetail(PUBS.find(x => x.body === 'ISS')));
+  await p.waitForTimeout(300); await reset();   // changed one's mind on the way out
+  await p.waitForTimeout(2500); await inside('Reset on the way out');
+  await p.evaluate(() => showDetail(PUBS.find(x => x.body === 'ISS')));
+  await gone('opening a project');
+  assert.deepEqual([...new Set(p.errors)], [], 'no script error in the Cupola');
+  await p.context().close();
+}
+
+// A shared project link goes straight to its object, and with reduced motion
+// the Cupola steps aside at once.
+async function cupolaAside(browser) {
+  let p = await open(browser, { viewport: { width: 1280, height: 800 } }, '?p=swot');
+  await detailOpen(p);
+  assert.strictEqual(await p.evaluate(() => Cupola.group.visible), false, 'no Cupola on a shared link');
+  await p.context().close();
+  p = await open(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  assert.strictEqual(await p.evaluate(() => Cupola.group.visible), true, 'the Cupola is there with reduced motion');
+  await p.mouse.move(300, 450); await p.mouse.wheel(0, 120); await p.waitForTimeout(250);
+  assert.strictEqual(await p.evaluate(() => Cupola.group.visible), false, 'and leaves without moving');
+  assert.deepEqual([...new Set(p.errors)], []);
+  await p.context().close();
+}
+
 async function visit(browser, opts, mobile) {
   const p = await open(browser, opts);
   assert.ok(await p.locator('.wel-card').isVisible(), 'welcome card is shown first');
@@ -732,6 +795,10 @@ async function rockGame(browser, opts) {
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),
     'controls clear of the panel, half a screen': () => nothingUnderThePanel(browser, 800, 700),
     'craft in sight all along their orbit': () => nothingInFrontOfTheCraft(browser),
+    'cupola opening': () => cupola(browser, { viewport: { width: 1440, height: 900 } }, false),
+    'cupola opening, full map': () => cupola(browser, { viewport: { width: 1440, height: 900 }, fullMap: true }, false),
+    'cupola opening, phone': () => cupola(browser, devices['iPhone 13'], true),
+    'cupola steps aside': () => cupolaAside(browser),
     'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
     'matte Sun': () => matteSun(browser),

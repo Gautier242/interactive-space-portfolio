@@ -3,7 +3,8 @@
  * the Sun: a huge crescent in the foreground, the other planets far beyond.
  * The Sun starts hidden and rises once the welcome card is closed. The shot
  * travels with the Earth, then sways slowly, and surrenders the moment the
- * visitor touches the 3D view. Zooming out from here
+ * visitor touches the 3D view. It is seen from inside the Station's Cupola
+ * (cupola.js), which the visitor leaves by moving. Zooming out from here
  * leads to the whole system.
  */
 (function () {
@@ -50,6 +51,28 @@
   }
   place();
 
+  // Seated in the Cupola from the moment the opening view is placed until the
+  // camera leaves it, whatever moves it: a gesture, a flight, a key. Measured
+  // around the Earth, which carries the view along. A shared link starts outside.
+  const OUT = 1.1;   // seconds to pass through the window
+  let seated = !new URLSearchParams(location.search).get('p'), out01 = seated ? 0 : 1;
+  const seat = { at: new THREE.Vector3(), look: new THREE.Vector3() }, now3 = { at: new THREE.Vector3(), look: new THREE.Vector3() };
+  function pose(p) {
+    const a = bodies.Earth.angle;
+    p.at.copy(camera.position).applyAxisAngle(UP, a).sub(e.set(bodies.Earth.orbit, 0, 0));
+    p.look.set(0, 0, -1).applyQuaternion(camera.quaternion).applyAxisAngle(UP, a);
+  }
+  function cupola(dt) {
+    dt = Math.min(0.25, dt);   // real time: a slow device must not stay stuck in the window
+    if (directing && !window.__tourDriving) pose(seat);
+    else if (seated) {
+      pose(now3);
+      if (window.__tourDriving || now3.at.distanceTo(seat.at) > 0.05 || now3.look.distanceTo(seat.look) > 0.01) seated = false;
+    }
+    out01 = still ? +!seated : THREE.MathUtils.clamp(out01 + (seated ? -dt : dt) / OUT, 0, 1);
+    Cupola.update(out01, rise);
+  }
+
   // Motion on arrival reads as "alive"; motion that fights your input reads
   // as broken. So the shot stops permanently on the first real interaction.
   let directing = true;
@@ -68,7 +91,7 @@
   let last = performance.now(), lastAngle = bodies.Earth.angle;
   (function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, ((now || performance.now()) - last) / 1000);
+    const real = Math.max(0, (now || performance.now()) - last) / 1000, dt = Math.min(0.05, real);
     last = now || performance.now();
     const moved = bodies.Earth.angle - lastAngle;
     lastAngle = bodies.Earth.angle;
@@ -83,7 +106,7 @@
     orbits.forEach(l => { l.visible = near > 0.02; });   // edge-on they pile up into stripes
     root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && rise < 1 &&
       !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive));   // tour3.css: quiet buttons
-    if (window.__tourDriving) return;
+    if (window.__tourDriving) { cupola(real); return; }
     if (directing) {
       if (!still) {
         // the Sun waits for the visitor, over the lights of the American coast
@@ -92,15 +115,18 @@
         if (rise === 1) sway += dt * 0.07;
       }
       place();
+      cupola(real);
       return;
     }
     // Once the visitor drives, keep carrying them along with the Earth while
     // they are near it, and let go progressively as they pull back.
     const w = 1 - THREE.MathUtils.smoothstep(camera.position.length(), 160, 320);
-    if (!moved || w <= 0) return;
-    turn.setFromAxisAngle(UP, -moved * w);
-    camera.position.applyQuaternion(turn);
-    camera.quaternion.premultiply(turn);
+    if (moved && w > 0) {
+      turn.setFromAxisAngle(UP, -moved * w);
+      camera.position.applyQuaternion(turn);
+      camera.quaternion.premultiply(turn);
+    }
+    cupola(real);
   })();
 
   // Lets the publication flights (camera.js) take the camera without this
@@ -111,7 +137,7 @@
     resume() { window.__tourDriving = false; },
     // Coming back after an early gesture stopped the sunrise: the Sun is up,
     // or the visitor would be returned to the night for good.
-    place() { if (!directing) rise = 1; place(); },
+    place() { if (!directing) rise = 1; place(); lastAngle = bodies.Earth.angle; pose(seat); seated = true; out01 = 0; },
     set rise(v) { rise = v; },
   };
 })();

@@ -133,13 +133,15 @@
     if (!h || !items.length) return;
     const k = (h / 2) / Math.tan((camera.fov * Math.PI / 180) / 2);
 
+    const opening = !pulsing && window.__framing && window.__framing.opening;
     for (const it of items) {
       // app.js drives them bright yellow; the map wants them discreet
-      if (!pulsing) { it.ret.material.opacity = window.__framing && window.__framing.opening ? 0 : 0.32; it.ret.material.color.copy(GOLD); }
+      if (!pulsing) { it.ret.material.opacity = 0.32; it.ret.material.color.copy(GOLD); }
       it.mesh.getWorldPosition(v);
       const d = camera.position.distanceTo(v);
       const px = (radiusOf(it.mesh) / Math.max(d, 0.001)) * k * 2;
-      if (it.ret.visible && px > HIDE_ABOVE_PX) it.ret.visible = false;
+      if (opening) it.ret.visible = false;
+      else if (it.ret.visible && px > HIDE_ABOVE_PX) it.ret.visible = false;
       else if (!it.ret.visible && px < SHOW_BELOW_PX) it.ret.visible = true;
     }
   })();
