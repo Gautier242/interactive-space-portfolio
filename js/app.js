@@ -1713,7 +1713,7 @@ if (!viperManualControl && !roverPOVMode) {
       }
       // gentle at both ends, engines lit while it flies
       const lift = starshipVerticalPos / 15, plume = moonStarship.userData.plume;
-      moonStarship.position.y = (moonStarship.userData.baseY || 0) + 15 * lift * lift * (3 - 2 * lift);
+      moonStarship.position.y = (moonStarship.userData.baseY || 0) + (document.documentElement.classList.contains('mobile-device') ? 5 : 15) * lift * lift * (3 - 2 * lift); // a phone has no room above for more
       if (plume) {
         plume.visible = lift > 0.002;
         plume.material.uniforms.power.value = Math.min(1, lift * 12) * (0.92 + 0.08 * Math.random());

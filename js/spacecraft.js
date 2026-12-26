@@ -602,26 +602,25 @@
   }
 
   // ============================================================================
-  // Starship HLS — stainless lathe hull with ring-weld texture, ogive nose,
-  // landing-thruster pods, raptor skirt, beefy legs. More faithful to the
-  // lunar lander configuration (no aero flaps, no TPS belly).
+  // Starship HLS, the lunar lander: painted white, 52 m by 9 m, no flaps and no
+  // heat shield, a belt of solar panels, landing engines halfway up, a lift.
   // ============================================================================
-  function steelHullTexture() {
+  function hullTexture() {
     if (texCache.hull) return texCache.hull;
     var W = 1024, H = 1024, RING = 64;
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
-    // each welded ring comes from its own roll of steel: tone varies ring by ring
+    // white paint over welded steel rings: tone varies ring by ring
     for (var y = 0; y < H; y += RING) {
-      var v = 196 + Math.random() * 34 | 0;
-      ctx.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 5) + ')';
+      var v = 222 + Math.random() * 18 | 0;
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 3) + ')';
       ctx.fillRect(0, y, W, RING);
       for (var i = 0; i < 260; i++) {              // rolling marks run around
-        ctx.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255,' : '70,76,84,') + (0.02 + Math.random() * 0.06) + ')';
+        ctx.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '255,255,255,' : '120,118,112,') + (0.02 + Math.random() * 0.05) + ')';
         ctx.fillRect(Math.random() * W, y + Math.random() * RING, 40 + Math.random() * 260, 1);
       }
-      ctx.fillStyle = 'rgba(52,56,62,0.75)'; ctx.fillRect(0, y, W, 2);
+      ctx.fillStyle = 'rgba(90,92,96,0.7)'; ctx.fillRect(0, y, W, 2);
       ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, y + 2, W, 1);
       var xs = Math.random() * W;                  // one vertical seam per ring
       ctx.fillStyle = 'rgba(60,64,70,0.55)'; ctx.fillRect(xs, y, 2, RING);
@@ -652,54 +651,72 @@
   function buildStarshipHLS() {
     var g = new THREE.Group();
     var hullMat = new THREE.MeshStandardMaterial({
-      map: steelHullTexture(), bumpMap: steelHullTexture(), bumpScale: 0.01,
-      metalness: 1, roughness: 0.24
+      map: hullTexture(), bumpMap: hullTexture(), bumpScale: 0.01, color: 0xd6d6d2,
+      metalness: 0.1, roughness: 0.55
     });
     var dark = matDark();
     var steel = matSteel();
 
-    // hull profile: 1.5-radius barrel flowing into an ogive nose, ~13 tall
-    var pts = [];
-    pts.push(new THREE.Vector2(1.28, 0));
-    pts.push(new THREE.Vector2(1.5, 0.25));
-    pts.push(new THREE.Vector2(1.5, 8.6));
-    for (var i = 1; i <= 10; i++) {
-      var t = i / 10;
-      // ogive: circular-arc falloff to the tip
-      var r = 1.5 * Math.cos(t * Math.PI / 2);
-      pts.push(new THREE.Vector2(Math.max(r, 0.001), 8.6 + t * 4.4));
+    // hull: 1.5-radius barrel, then an ogive nose
+    var R = 1.5, SHOULDER = 12.6, TOP = 17.3;
+    function radiusAt(y) { return y < SHOULDER ? R : R * Math.cos((y - SHOULDER) / (TOP - SHOULDER) * Math.PI / 2); }
+    var pts = [new THREE.Vector2(1.28, 0), new THREE.Vector2(R, 0.25)];
+    for (var i = 0; i <= 14; i++) {
+      var hy = SHOULDER + i / 14 * (TOP - SHOULDER);
+      pts.push(new THREE.Vector2(Math.max(radiusAt(hy), 0.001), hy));
     }
-    pts.push(new THREE.Vector2(0, 13));
-    var hull = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), hullMat);
+    var hullGeo = new THREE.LatheGeometry(pts, 48);
+    // a lathe spreads v by point, not by height: weld rings would bunch up at the nose
+    for (var u = 0, uv = hullGeo.attributes.uv, hp = hullGeo.attributes.position; u < uv.count; u++) uv.setY(u, hp.getY(u) / 9.6);
+    var hull = new THREE.Mesh(hullGeo, hullMat);
+    hull.name = 'hull';
     g.add(hull);
 
-    // nosecap docking hatch
-    var hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 20), dark);
-    hatch.position.y = 12.6;
-    g.add(hatch);
-
-    // crew windows near the nose
-    for (var w = 0; w < 4; w++) {
-      var wa = (w / 4) * Math.PI * 2 + 0.4;
-      var wr = 1.06;
-      var win = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 14), dark);
-      win.position.set(Math.cos(wa) * wr, 10.4, Math.sin(wa) * wr);
-      win.rotation.z = Math.PI / 2;
-      win.rotation.y = -wa;
-      g.add(win);
+    // a part set on the skin at height y, facing outwards
+    function onSkin(mesh, a, y, out) {
+      var holder = new THREE.Group();
+      holder.rotation.y = -a;
+      holder.position.y = y;
+      mesh.position.x = radiusAt(y) + (out || 0);
+      holder.add(mesh);
+      g.add(holder);
+      return mesh;
     }
 
-    // landing-thruster pods: two dark rings of small nozzles high on the hull
-    [8.0, 8.45].forEach(function (py) {
-      for (var t2 = 0; t2 < 6; t2++) {
-        var a = (t2 / 6) * Math.PI * 2 + (py > 8.2 ? 0.26 : 0);
-        var pod = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.22, 10), dark);
-        pod.position.set(Math.cos(a) * 1.52, py, Math.sin(a) * 1.52);
-        pod.rotation.z = Math.PI / 2;
-        pod.rotation.y = -a;
-        g.add(pod);
-      }
+    // docking port at the tip
+    var hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.3, 20), dark);
+    hatch.position.y = 16.95;
+    g.add(hatch);
+
+    // belt of solar panels under the nose
+    for (var s = 0; s < 12; s++) {
+      onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.7), matSolar()), s / 12 * Math.PI * 2, 11.7, 0.02);
+    }
+
+    // crew cabin: a row of windows leaning with the nose
+    for (var w = 0; w < 7; w++) {
+      var win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.26), dark);
+      onSkin(win, 0.2 + w * 0.26, 13.6, -0.01).rotation.z = 0.17;
+    }
+
+    // landing engines halfway up, so that they do not blast the soil
+    for (var t2 = 0; t2 < 12; t2++) {
+      var ta = t2 / 12 * Math.PI * 2 + (t2 % 2 ? -0.1 : 0.1);
+      onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.42), dark), ta, 8.4, 0.01);
+      onSkin(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.3, 12), steel), ta, 8.3, 0.1).rotation.z = 0.5;
+    }
+
+    // airlock, and the lift that takes the crew down to the ground
+    var LIFT = 0.72;
+    onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.9), dark), LIFT, 10.0, 0.01);
+    onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 1.0), steel), LIFT, 9.42, 0.35);
+    [-0.4, 0.4].forEach(function (dz) {
+      onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.06, 8.8, 0.06), steel), LIFT, 5.0, 0.05).position.z = dz;
     });
+    var cage = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.9), steel);
+    onSkin(cage, LIFT, 3.1, 0.4);
+    var rail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.3, roughness: 0.6, wireframe: true }));
+    onSkin(rail, LIFT, 3.4, 0.4);
 
     // legs: four stout lattice legs with foot pads
     for (var l = 0; l < 4; l++) {
