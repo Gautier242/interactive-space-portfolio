@@ -143,15 +143,10 @@
     stop(true);
   });
 
-  // Suppress the original full-screen mission card and arm on rover mode.
-  const css = document.createElement('style');
-  css.textContent = '#missionIntro{display:none !important}';
-  document.head.appendChild(css);
-
   // A brief, quiet hint instead of launching the whole tutorial unasked.
   const hint = document.createElement('div');
   hint.className = 'rov-hint';
-  hint.innerHTML = `<b>Drive VIPER</b><span>Arrow keys to move · collect the rocks</span>`;
+  hint.innerHTML = `<b>Drive VIPER</b><span>${document.documentElement.classList.contains('mobile-device') ? 'Use the arrows below' : 'Arrow keys to move'} · collect the green rocks</span>`;
   panel.appendChild(hint);
   let hintT = null;
   function showHint() {

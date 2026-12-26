@@ -1173,123 +1173,44 @@ a:hover {
   -webkit-touch-callout: none;
 }
 
-/* ==========================================================================
-   MISSION: VIPER — HUD, intro card, exit button (v1 blue palette)
-   ========================================================================== */
-#missionHud {
+/* MISSION: VIPER — what is left to find, the way out, and the reward */
+#missionHud, #missionExit, #missionReward {
   position: absolute;
-  top: 64px; /* below the HOW TO EXPLORE button zone */
-  right: 16px;
-  z-index: 60;
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  background: rgba(30, 60, 100, 0.9);
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  padding: 10px 14px;
-  min-width: 150px;
-  display: none;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-}
-#missionHud.visible { display: block; }
-.hud-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12px;
-  line-height: 1.9;
-  color: var(--ink);
-}
-.hud-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-  border-bottom: 1px solid rgba(158, 201, 255, 0.3);
-  padding-bottom: 5px;
-  margin-bottom: 5px;
-}
-.hud-label { color: var(--muted); font-size: 10px; letter-spacing: 0.06em; }
-.hud-value { color: #ffffff; font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
-.hud-unit { color: var(--muted); font-size: 9px; }
-
-#missionExit {
-  position: absolute;
-  bottom: 92px; /* clear of the control bar */
-  right: 16px;
   z-index: 60;
   display: none;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  background: rgba(30, 60, 100, 0.9);
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  border-radius: 8px;
-  padding: 9px 14px;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
+  color: #fff;
+  background: rgba(10, 18, 36, .82);
+  border: 1px solid var(--line);
+  border-radius: 24px;
 }
-#missionExit.visible { display: block; }
-#missionExit:hover { background: var(--accent); color: #000; }
-
-#missionIntro {
-  position: absolute;
-  inset: 0;
-  z-index: 90;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: rgba(3, 8, 16, 0.55);
-}
-#missionIntro.visible { display: flex; }
-.intro-card {
-  max-width: 340px;
-  margin: 16px;
-  background: rgba(12, 22, 44, 0.97);
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 22px 24px;
+#missionHud.visible, #missionExit.visible, #missionReward.visible { display: block; }
+#missionHud { padding: 14px 20px; font-size: 14px; pointer-events: none; }
+#missionHud b { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hud-count, .hud-near { display: flex; align-items: center; gap: 10px; }
+.hud-count b, .hud-near svg { color: #5dffa3; }
+.hud-near b { margin-left: auto; }
+#missionHud.done :is(#hudArrow, .hud-near span) { visibility: hidden; }
+.hud-drive { display: flex; gap: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; color: rgba(255, 255, 255, .8); font-variant-numeric: tabular-nums; }
+.hud-drive i { font-style: normal; }
+#missionExit { padding: 12px 20px; border-radius: 999px; font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
+#missionExit:hover, #missionReward button:hover { background: #fff; color: #0a1224; }
+#missionReward {
+  z-index: 95;
+  left: calc((100% - var(--cover, 0px)) / 2);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - var(--cover, 0px) - 32px));
+  padding: 26px 28px 28px;
   text-align: center;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  background: rgba(10, 18, 36, .94);
 }
-.intro-eyebrow {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-.intro-card h3 {
-  font-size: 21px;
-  font-weight: 800;
-  color: #cfe2ff;
-  margin-bottom: 10px;
-}
-.intro-card p { font-size: 13px; color: var(--ink); line-height: 1.55; margin-bottom: 14px; }
-.intro-keys {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
-  color: var(--muted);
-  margin-bottom: 16px;
-}
-.intro-keys span { color: var(--accent); font-weight: 700; }
-#missionStart {
-  font-size: 13px;
-  font-weight: 700;
-  background: var(--selected);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 8px;
-  padding: 11px 22px;
-  cursor: pointer;
-}
-#missionStart:hover { background: var(--accent); color: #000; }
-
-.mobile-device #missionHud { top: 10px; right: 10px; min-width: 124px; padding: 8px 10px; }
-.mobile-device #missionHud .hud-row { font-size: 10.5px; line-height: 1.7; }
-.mobile-device #missionExit { bottom: 76px; right: 10px; }
+.rw-medal { width: 76px; height: 76px; }
+#missionReward h3 { margin: 6px 0 4px; font-size: 26px; }
+#missionReward p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.rw-score { color: #ffd877; font-weight: 600; }
+.rw-do { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+#missionReward button { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+#missionReward [data-do="project"] { flex-basis: 100%; background: #f2b632; border-color: #f2b632; color: #1c1300; }
 
 /* ==========================================================================
    MOBILE LANDSCAPE: switch from the stacked portrait layout to a desktop-like
@@ -1346,27 +1267,6 @@ a:hover {
   .mobile-device .left .controls { bottom: 8px; }
 }
 
-/* ==========================================================================
-   MOBILE: the VIPER mission intro overlay is appended inside .left, which on
-   mobile is only ~20vh tall with overflow:hidden — the card and its BEGIN
-   TRAVERSE button got clipped and were unreachable. Promote the overlay to a
-   full-screen fixed layer and cap the card so the whole thing (button
-   included) is always visible and scrollable if needed.
-   ========================================================================== */
-.mobile-device #missionIntro {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  padding: 16px;
-}
-.mobile-device .intro-card {
-  max-width: 90vw;
-  max-height: 84vh;
-  overflow-y: auto;
-  padding: 18px 18px;
-}
-.mobile-device .intro-card h3 { font-size: 18px; }
-.mobile-device .intro-card p { font-size: 12.5px; line-height: 1.5; margin-bottom: 12px; }
 .mobile-device .intro-keys { font-size: 11px; margin-bottom: 14px; }
 .mobile-device #missionStart { padding: 13px 24px; font-size: 14px; }
 

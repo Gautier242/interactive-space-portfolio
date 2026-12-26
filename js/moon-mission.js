@@ -277,34 +277,60 @@
     });
   }
 
-  // The 15 samples: paler stones, bracketed like every other target on the site
+  // The samples to collect: few, spread out, and green under a tall green beam,
+  // because every other stone on the Moon is grey.
+  var SAMPLES = 6;
   function buildSamples(moonScene) {
     var cv = document.createElement('canvas');
-    cv.width = cv.height = 128;
-    var c = cv.getContext('2d');
-    c.strokeStyle = '#bfe0ff'; c.lineWidth = 5;
-    [[8, 8, 1, 1], [120, 8, -1, 1], [8, 120, 1, -1], [120, 120, -1, -1]].forEach(function (k) {
-      c.beginPath(); c.moveTo(k[0] + k[2] * 26, k[1]); c.lineTo(k[0], k[1]); c.lineTo(k[0], k[1] + k[3] * 26); c.stroke();
-    });
-    var mark = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+    cv.width = 4; cv.height = 128;
+    var c = cv.getContext('2d'), fade = c.createLinearGradient(0, 0, 0, 128);
+    fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(1, 'rgba(255,255,255,.75)');
+    c.fillStyle = fade; c.fillRect(0, 0, 4, 128);
+    var glow = { color: 0x3dff8f, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide };
+    var beamGeo = new THREE.CylinderGeometry(0.1, 0.1, 14, 10, 1, true), ringGeo = new THREE.RingGeometry(1.15, 1.35, 48);
+    var beamMat = new THREE.MeshBasicMaterial(Object.assign({ map: new THREE.CanvasTexture(cv) }, glow));
+    var ringMat = new THREE.MeshBasicMaterial(Object.assign({ opacity: 0.7 }, glow));
+    beamGeo.translate(0, 7, 0); ringGeo.rotateX(-Math.PI / 2);
     var out = [], shapes = [stoneGeometry(21, 6), stoneGeometry(22, 6), stoneGeometry(23, 6)];
-    while (out.length < 15) {
+    // the spacing asked for shrinks at each failed draw, so the loop always ends
+    for (var gap = 26; out.length < SAMPLES; gap *= 0.995) {
       var x = (Math.random() - 0.5) * 100, z = (Math.random() - 0.5) * 100;
-      if (Math.hypot(x + 15, z + 20) < 8 || boulders.some(function (b) { return Math.hypot(b.x - x, b.z - z) < b.r + 2; })) continue;
-      var rock = new THREE.Mesh(shapes[out.length % 3], regolith(new THREE.MeshStandardMaterial({ color: 0x8f887c, roughness: 0.9, metalness: 0 }), true));
-      rock.position.set(x, heightAt(x, z) + 0.12, z);
-      rock.rotation.y = Math.random() * 6.28;
-      rock.scale.setScalar(0.34 + Math.random() * 0.14);
+      if (Math.hypot(x + 15, z + 20) < 8 || Math.hypot(x, z) < 6 ||
+          boulders.some(function (b) { return Math.hypot(b.x - x, b.z - z) < b.r + 3; }) ||
+          out.some(function (r) { return Math.hypot(r.position.x - x, r.position.z - z) < gap; })) continue;
+      var rock = new THREE.Mesh(shapes[out.length % 3], regolith(new THREE.MeshStandardMaterial({ color: 0x2fae62, emissive: 0x0d5a2c, roughness: 0.8, metalness: 0 }), true));
+      var size = 0.5 + Math.random() * 0.1;
       rock.castShadow = rock.receiveShadow = true;
-      rock.userData = { collected: false, id: out.length };
+      rock.userData = { id: out.length, run: 0, y: heightAt(x, z) + 0.15, size: size, turn: Math.random() * 6.28 };
+      rock.position.set(x, rock.userData.y, z);
       rock.visible = false;               // shown only while driving
-      var s = new THREE.Sprite(mark);
-      s.scale.setScalar(3.4); s.position.y = 0.3; s.raycast = function () {};
-      rock.add(s);
+      var mark = new THREE.Group(), beam = new THREE.Mesh(beamGeo, beamMat), ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = 0.12;
+      beam.raycast = ring.raycast = function () {};
+      mark.add(beam, ring);
+      mark.scale.setScalar(1 / size);
+      rock.add(mark);
+      rock.userData.mark = mark;
       moonScene.add(rock);
       out.push(rock);
     }
+    resetSamples(out);
     return out;
+  }
+
+  // Everything back on the ground, as built. `run` tells a pickup animation
+  // still in the air that its rock has been put back.
+  function resetSamples(rocks) {
+    rocks.forEach(function (r) {
+      var u = r.userData;
+      u.collected = false; u.run++; u.mark.visible = true;
+      r.position.y = u.y; r.scale.setScalar(u.size); r.rotation.set(0, u.turn, 0);
+      r.material.emissive.setHex(0x0d5a2c); r.material.emissiveIntensity = 1;
+    });
+    window.rocksCollected = 0;
+    distTotal = 0; startedAt = null; clearTimeout(rewardTimer); rewardTimer = null;
+    if (rewardEl) rewardEl.classList.remove('visible');
+    if (moonViper) gild(false);
   }
 
   // --------------------------------------------------------------------------
@@ -533,87 +559,114 @@
   }
 
   // --------------------------------------------------------------------------
-  // HUD + intro card (DOM)
+  // HUD + reward card (DOM)
   // --------------------------------------------------------------------------
-  var hudEl, introEl, distTotal = 0, lastPos = null, introSeen = false;
+  var hudEl, rewardEl, act, distTotal = 0, lastPos = null, startedAt = null, rewardTimer = null;
 
-  function buildHUD(onExit) {
+  function el(id) { return document.getElementById(id); }
+
+  // actions: { exit, project, again }
+  function buildHUD(actions) {
     if (hudEl) return;
+    act = actions;
+    var panel = el('leftPanel');
     hudEl = document.createElement('div');
     hudEl.id = 'missionHud';
     hudEl.innerHTML =
-      '<div class="hud-row hud-title">MISSION · VIPER</div>' +
-      '<div class="hud-row"><span class="hud-label">SPD</span><span class="hud-value" id="hudSpeed">0.0</span><span class="hud-unit">m/s</span></div>' +
-      '<div class="hud-row"><span class="hud-label">HDG</span><span class="hud-value" id="hudHeading">000</span><span class="hud-unit">°</span></div>' +
-      '<div class="hud-row"><span class="hud-label">ODO</span><span class="hud-value" id="hudDist">0</span><span class="hud-unit">m</span></div>' +
-      '<div class="hud-row"><span class="hud-label">SMP</span><span class="hud-value" id="hudRocks">0/15</span><span class="hud-unit">rocks</span></div>';
-    document.getElementById('leftPanel').appendChild(hudEl);
+      '<div class="hud-count"><b id="hudRocks"></b><span>green rocks</span></div>' +
+      '<div class="hud-near"><svg id="hudArrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z" fill="currentColor"/></svg>' +
+      '<span>Nearest</span><b id="hudNear"></b></div>' +
+      '<div class="hud-drive"><span><i id="hudSpeed">0.0</i> m/s</span><span>heading <i id="hudHeading">000</i>°</span><span><i id="hudDist">0</i> m driven</span></div>';
+    panel.appendChild(hudEl);
 
     var exitBtn = document.createElement('button');
     exitBtn.id = 'missionExit';
-    exitBtn.textContent = 'EXIT MISSION ⏎';
-    exitBtn.addEventListener('click', onExit);
-    exitBtn.addEventListener('touchend', function (e) { e.preventDefault(); onExit(); });
-    document.getElementById('leftPanel').appendChild(exitBtn);
+    exitBtn.type = 'button';
+    exitBtn.textContent = 'Exit mission';
+    exitBtn.addEventListener('click', function () { act.exit(); });
+    panel.appendChild(exitBtn);
+
+    rewardEl = document.createElement('div');
+    rewardEl.id = 'missionReward';
+    rewardEl.setAttribute('role', 'status');
+    rewardEl.innerHTML =
+      '<svg class="rw-medal" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 4h10l4 18-8 4zM44 4H34l-4 18 8 4z" fill="#3d7bd9"/><circle cx="32" cy="41" r="19" fill="#f2b632"/><circle cx="32" cy="41" r="14.5" fill="none" stroke="#fff3c9" stroke-width="2"/><path d="m32 31 3 6.6 7.2.8-5.4 4.9 1.5 7.1L32 46.8l-6.300 3.600 1.500-7.100-5.400-4.900 7.200-.8z" fill="#fff3c9"/></svg>' +
+      '<h3>Mission complete</h3>' +
+      '<p class="rw-score"></p>' +
+      '<p class="rw-fact">VIPER turns gold. NASA designed the real rover to look for water ice near the Moon\'s South Pole.</p>' +
+      '<div class="rw-do"><button type="button" data-do="project">Read the VIPER project</button>' +
+      '<button type="button" data-do="again">Play again</button>' +
+      '<button type="button" data-do="exit">Back to the Moon</button></div>';
+    rewardEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-do]');
+      if (b) act[b.dataset.do]();
+    });
+    panel.appendChild(rewardEl);
   }
 
-  function buildIntro() {
-    if (introEl) return;
-    introEl = document.createElement('div');
-    introEl.id = 'missionIntro';
-    var controls = isMobile
-      ? '<div class="intro-keys">Use the on-screen arrows to drive · drag to look around · pinch to zoom</div>'
-      : '<div class="intro-keys"><span>↑↓</span> drive &nbsp; <span>←→</span> steer &nbsp; <span>SPACE</span> boost &nbsp; <span>drag</span> orbit camera</div>';
-    introEl.innerHTML =
-      '<div class="intro-card">' +
-      '<div class="intro-eyebrow">SOUTH POLAR REGION · LUNAR SURFACE</div>' +
-      '<h3>MISSION: VIPER</h3>' +
-      '<p>Drive VIPER and collect the 15 rock samples scattered across the regolith. Play and 6x speed are selected for you automatically; if the rover is not moving, press the play button in the bottom bar and pick a higher speed to go faster. Click EXIT MISSION to return to the Moon view, or click Earth in the sky to go back to the solar system.</p>' +
-      controls +
-      '<button id="missionStart">BEGIN TRAVERSE</button>' +
-      '</div>';
-    document.getElementById('leftPanel').appendChild(introEl);
-    var startBtn = document.getElementById('missionStart');
-    function dismissIntro(e) { if (e) e.preventDefault(); introEl.classList.remove('visible'); }
-    startBtn.addEventListener('click', dismissIntro);
-    startBtn.addEventListener('touchend', dismissIntro);
+  // The prize stays on the rover until the game is played again
+  function gild(on) {
+    moonViper.traverse(function (o) {
+      var m = o.material;
+      if (!m || !m.isMeshStandardMaterial) return;
+      if (!m.userData.plain) m.userData.plain = m.color.getHex();
+      m.color.setHex(on ? 0xffa01e : m.userData.plain);
+    });
   }
 
-  function showMission(onExit) {
-    buildHUD(onExit);
-    buildIntro();
+  function reward() {
+    var s = Math.round((performance.now() - startedAt) / 1000);
+    rewardEl.querySelector('.rw-score').textContent = moonRocks.length + ' rocks · ' +
+      Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s · ' + Math.round(distTotal) + ' m driven';
+    rewardEl.classList.add('visible');
+  }
+
+  function showMission(actions) {
+    buildHUD(actions);
+    // a finished game starts afresh, an unfinished one goes on
+    if (rocksCollected === moonRocks.length) resetSamples(moonRocks);
     hudEl.classList.add('visible');
-    document.getElementById('missionExit').classList.add('visible');
-    if (!introSeen) {
-      introSeen = true;
-      introEl.classList.add('visible');
-    }
-    distTotal = 0;
+    el('missionExit').classList.add('visible');
     lastPos = null;
   }
 
   function hideMission() {
-    if (hudEl) hudEl.classList.remove('visible');
-    if (introEl) introEl.classList.remove('visible');
-    var ex = document.getElementById('missionExit');
-    if (ex) ex.classList.remove('visible');
+    if (!hudEl) return;
+    clearTimeout(rewardTimer); rewardTimer = null;
+    [hudEl, rewardEl, el('missionExit')].forEach(function (e) { e.classList.remove('visible'); });
   }
 
-  function updateHUD(rover, speed, rocks) {
+  function updateHUD(rover, speed) {
     if (!hudEl || !hudEl.classList.contains('visible')) return;
+    if (startedAt === null) startedAt = performance.now();
     if (lastPos) distTotal += rover.position.distanceTo(lastPos);
     lastPos = rover.position.clone();
-    var hdg = ((-rover.rotation.y * 180 / Math.PI) % 360 + 360) % 360;
-    document.getElementById('hudSpeed').textContent = Math.abs(speed).toFixed(1);
-    document.getElementById('hudHeading').textContent = String(Math.round(hdg)).padStart(3, '0');
-    document.getElementById('hudDist').textContent = Math.round(distTotal);
-    document.getElementById('hudRocks').textContent = (window.rocksCollected || 0) + '/15';
+    var ry = rover.rotation.y, near = Infinity, dx = 0, dz = 0;
+    moonRocks.forEach(function (r) {
+      var x = r.position.x - rover.position.x, z = r.position.z - rover.position.z, d = Math.hypot(x, z);
+      if (!r.userData.collected && d < near) { near = d; dx = x; dz = z; }
+    });
+    var done = near === Infinity, arrow = el('hudArrow');
+    if (!done) {
+      var deg = Math.round(Math.atan2(dx * Math.cos(ry) - dz * Math.sin(ry), -dx * Math.sin(ry) - dz * Math.cos(ry)) * 180 / Math.PI);
+      arrow.dataset.deg = deg;
+      arrow.style.transform = 'rotate(' + deg + 'deg)';
+    }
+    hudEl.classList.toggle('done', done);
+    el('hudNear').textContent = done ? 'all found' : Math.round(near) + ' m';
+    el('hudRocks').textContent = rocksCollected + '/' + moonRocks.length;
+    el('hudSpeed').textContent = Math.abs(speed).toFixed(1);
+    el('hudHeading').textContent = String(Math.round((-ry * 180 / Math.PI % 360 + 360) % 360) % 360).padStart(3, '0');
+    el('hudDist').textContent = Math.round(distTotal);
+    // once the rover's blue glint is over it turns gold, and is seen before the card covers it
+    if (done && !rewardTimer) rewardTimer = setTimeout(function () { gild(true); rewardTimer = setTimeout(reward, 1800); }, 900);
   }
 
   window.MoonMission = {
     heightAt: heightAt,
     buildTerrain: buildTerrain,
     buildSamples: buildSamples,
+    resetSamples: resetSamples,
     boulders: boulders,
     initLight: initLight,
     aimShadows: aimShadows,

@@ -433,12 +433,19 @@
 .mobile-device .detail-extended { padding: 0 12px 16px; }
 .mobile-device .detail-image { max-width: 100%; margin-bottom: 12px; }
 
-/* ---- VIPER on a phone: no mission furniture ----------------------------
-   The HUD panel (samples, speed, distance) and the EXIT MISSION button are
-   desktop affordances. On a 390px screen they cover the drive view, and the
-   way out is already the map's own controls. Desktop keeps both. */
-.mobile-device #missionHud,
-.mobile-device #missionExit { display: none !important; }
+/* ---- VIPER on a phone: one slim line, what is left and where to go.
+   The way out is already in the map's own controls. */
+.mobile-device #missionExit, .mobile-device .hud-drive, .mobile-device :is(.hud-count, .hud-near) span { display: none !important; }
+.mobile-device #missionHud.visible { display: flex; gap: 14px; right: 8px; left: auto; padding: 6px 16px; border-radius: 999px; }
+.mobile-device #missionHud { top: 54px; }
+.mobile-device .rov-hint { top: 98px; }
+.mobile-device #missionHud b { font-size: 17px; }
+.mobile-device #missionReward { padding: 12px 14px 14px; }
+.mobile-device .rw-medal { width: 40px; height: 40px; }
+.mobile-device #missionReward h3 { margin: 0; font-size: 19px; }
+.mobile-device #missionReward p { margin-bottom: 4px; font-size: 13px; line-height: 1.35; }
+.mobile-device .rw-do { margin-top: 8px; }
+.mobile-device #missionReward button { padding: 0 12px; font-size: 13px; }
 
 /* the canvas owns every gesture on it: one finger rotates/pans, two pinch.
    main.css allowed pan-x pan-y, which let the browser scroll the page out

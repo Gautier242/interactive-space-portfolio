@@ -576,10 +576,10 @@ const ROVER_HELP_HTML = `
   <div style="line-height:1.6;">
     <div style="font-size:13px; font-weight:700; color:#cfe2ff; margin-bottom:12px; text-align:center;">Driving VIPER</div>
     <div style="margin-bottom:1px;">• Arrow keys: ↑ forward · ↓ backward · ← → steer. Hold Spacebar for a speed boost.</div>
-    <div style="margin-bottom:1px;">• Collect the 15 rock samples scattered across the regolith. The HUD tracks your progress.</div>
+    <div style="margin-bottom:1px;">• Collect the green rocks: each one stands under a green beam of light. The arrow at the top right points to the nearest one.</div>
     <div style="margin-bottom:1px;">• Play and 6x speed are selected for you automatically. If VIPER is not moving, press the play button in the bottom bar and pick a higher speed to go faster.</div>
     <div style="margin-bottom:1px;">• Drag to orbit the camera around the rover.</div>
-    <div style="margin-bottom:7px;">• EXIT MISSION returns to the Moon view. Clicking Earth in the sky returns to the solar system.</div>
+    <div style="margin-bottom:7px;">• Exit mission returns to the Moon view. Clicking Earth in the sky returns to the solar system.</div>
     <div style="text-align:center; color:var(--accent); font-size:11px; font-weight:bold;">(Click anywhere on this panel to close)</div>
   </div>`;
 
@@ -1592,24 +1592,6 @@ function animate() {
   }
   
   if (moonSurfaceActive) {
-    const legendEl = document.getElementById('legendText');
-    
-    // --- START OF FIX ---
-    if (isMobileDevice) {
-        // MOBILE ONLY: Show the simple layout you liked before
-        if (roverPOVMode) {
-          legendEl.innerHTML = `<span class="legend-title">🎮 Rover Controls</span><strong>VIPER Rover POV</strong> · 🪨 Rocks Collected: ${window.rocksCollected || 0}/15 · Arrow Keys: ↑ Forward · ↓ Backward · ← Turn Left · → Turn Right · Spacebar: Speed Boost`;
-        } else {
-          legendEl.innerHTML = '<span class="legend-title">🌕 Moon Surface</span><strong>Click objects</strong> to view details · <strong>Click Earth</strong> to return · <strong>Drag</strong> to rotate · <strong>Pinch</strong> to zoom';
-        }
-    } else {
-        // LAPTOP ONLY: the legend is closed once on entering rover mode
-        // (enterRoverMode); the help button reopens it with driving
-        // instructions, so never force it shut here.
-        // If not in roverPOVMode, we do NOTHING here. 
-        // This keeps your "How to Explore" HTML visible.
-    }
-    
     // Update rover POV camera if active
     if (roverPOVMode && moonViper) {
       const roverPos = moonViper.position.clone();
@@ -1628,7 +1610,7 @@ function animate() {
 // POV driving and arrow-key driving from the orbit view.
 if ((roverPOVMode || viperManualControl) && moonViper) {
     const spd = MoonMission.stepRover(moonViper, roverState, roverBoost, animationSpeed, dtFrame);
-    MoonMission.updateHUD(moonViper, spd, window.rocksCollected);
+    MoonMission.updateHUD(moonViper, spd);
 }
 
 // VIPER rover - automatic control only if NOT in POV mode
@@ -1683,11 +1665,14 @@ if (!viperManualControl && !roverPOVMode) {
                 });
               }, 500);
               
+              rock.userData.mark.visible = false;
+              const run = rock.userData.run;
               const startScale = rock.scale.clone();
               const startY = rock.position.y;
               let animProgress = 0;
               
               function animateCollection() {
+                if (rock.userData.run !== run) return;   // put back meanwhile
                 animProgress += 0.04;
                 if (animProgress < 1) {
                   // Float up and spin
@@ -1709,17 +1694,10 @@ if (!viperManualControl && !roverPOVMode) {
                   
                   requestAnimationFrame(animateCollection);
                 } else {
-                  moonScene.remove(rock);
+                  rock.visible = false;
                 }
               }
               animateCollection();
-              
-              
-              // Update legend with collection count
-              const legendEl = document.getElementById('legendText');
-              if (roverPOVMode) {
-                legendEl.innerHTML = `<span class="legend-title">🎮 Rover Controls</span><strong>VIPER Rover POV</strong> · 🪨 Rocks Collected: ${window.rocksCollected}/15 · Arrow Keys: ↑ Forward · ↓ Backward · ← Turn Left · → Turn Right · Spacebar: Speed Boost`;
-              }
             }
           }
         });
@@ -1769,15 +1747,6 @@ if (!viperManualControl && !roverPOVMode) {
     moonRenderer.render(moonScene, moonCamera);
     return;
   } else {
-    // --- ONLY OVERWRITE ON MOBILE ---
-    if (isMobileDevice) {
-        const legendEl = document.getElementById('legendText');
-        legendEl.innerHTML = `
-    <div style="margin-bottom:1px;">• Objects with yellow reticles are linked to projects. Click them to view details.</div>
-    <div style="margin-bottom:1px;">• Use the bottom bar to pause, play, change speed or reset the animation.</div>
-    <div style="margin-bottom:7px;">• When driving the lunar rover, click on play and use arrows of the bottom bar.</div>
-`;
-    }
     // Laptop (else) does nothing here, allowing your manual HTML to stay as it is.
   }
   
@@ -2501,19 +2470,7 @@ document.getElementById('btnReset').addEventListener('click', () => {
     // Ensure we switch back to standard controls
     toggleRoverControls(false);
 
-    // Reset rocks
-    if (window.moonRocks) {
-      window.moonRocks.forEach(rock => {
-        if (rock.userData.collected) {
-          rock.userData.collected = false;
-          rock.scale.set(1, 1, 1);
-          if (!moonScene.children.includes(rock)) {
-            moonScene.add(rock);
-          }
-        }
-      });
-      window.rocksCollected = 0;
-    }
+    if (window.moonRocks) MoonMission.resetSamples(moonRocks);
   }
   
   camera.position.set(250, 200, 250);
@@ -2876,13 +2833,20 @@ function enterRoverMode() {
   saveSimStateOnce();
   forcePlayFast();
 
-  MoonMission.showMission(exitRoverToMoon);
+  MoonMission.showMission({
+    exit: exitRoverToMoon,
+    project: () => { exitRoverToMoon(); showDetail(PUBS.find(p => p.id === 'rover')); },
+    again: () => {
+      MoonMission.resetSamples(moonRocks);
+      moonRocks.forEach(rock => { rock.visible = true; });
+    }
+  });
   if (!isMobileDevice) {
     const legend = document.getElementById('legendText');
     if (legend) legend.classList.remove('active');
   }
   if (isMobileDevice) toggleRoverControls(true);
-  if (window.moonRocks) window.moonRocks.forEach(rock => { rock.visible = true; });
+  if (window.moonRocks) window.moonRocks.forEach(rock => { rock.visible = !rock.userData.collected; });
 
   if (moonViper) {
     const roverPos = moonViper.position.clone();

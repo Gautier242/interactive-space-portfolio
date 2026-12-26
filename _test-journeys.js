@@ -139,7 +139,6 @@ async function visit(browser, opts, mobile) {
   await p.keyboard.down('ArrowUp');
   await p.waitForFunction(a => Math.hypot(moonViper.position.x - a[0], moonViper.position.z - a[2]) > 0.5, p0, { timeout: 15000 });
   await p.keyboard.up('ArrowUp');
-  assert.strictEqual(await p.evaluate(() => window.moonRocks.length), 15, 'fifteen samples to collect');
   await p.evaluate(() => exitRoverToMoon());
   assert.strictEqual(await p.evaluate(() => roverPOVMode), false);
   assert.deepStrictEqual(p.errors, [], 'no script error and no missing file');
@@ -218,7 +217,6 @@ async function nothingUnderThePanel(browser, width, height) {
     assert.ok(x > 20 && x < landed.free - 20, 'landing shows Starship, Earth and the whole VIPER lap: ' + JSON.stringify(landed));
   await p.evaluate(() => enterRoverMode());
   // no arrow buttons here: a computer drives with the keyboard
-  await p.waitForSelector('#missionIntro', { state: 'hidden', timeout: 15000 }).catch(() => {});
   await clear('driving VIPER', ['#btnReset', '#missionHud', '#missionExit']);
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
@@ -618,6 +616,79 @@ async function movableBar(browser) {
   await p.close();
 }
 
+// The rocks to collect must stand out, be findable, and be worth finding.
+async function rockGame(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForFunction(() => !!moonViper && moonSurfaceActive, null, { timeout: 15000 });
+  await p.evaluate(() => enterRoverMode());
+  const look = () => p.evaluate(() => moonRocks.map(r => ({
+    x: r.position.x, y: +r.position.y.toFixed(3), z: r.position.z, scale: +r.scale.x.toFixed(3), shown: r.visible && !!r.parent,
+    green: r.material.color.g > 1.5 * r.material.color.r && r.material.color.g > 1.5 * r.material.color.b })));
+  const home = await look(), n = home.length;
+  assert.ok(n >= 5 && n <= 8, 'a handful of samples, not ' + n);
+  assert.ok(home.every(r => r.green && r.shown), 'samples are green among grey stones');
+  const gap = Math.min(...home.flatMap((a, i) => home.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.z - b.z))));
+  assert.ok(gap > 8, 'samples are spread out, closest pair ' + gap.toFixed(1));
+  const count = p.locator('#hudRocks'), near = p.locator('#hudNear'), prize = p.locator('#missionReward');
+  await count.waitFor(); await near.waitFor();
+  const under = await p.evaluate(() => {
+    const h = document.getElementById('missionHud').getBoundingClientRect();
+    return [...document.querySelectorAll('a, button, .rov-hint')].filter(e => {
+      const r = e.getBoundingClientRect();
+      return e.checkVisibility() && r.width && r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top
+        && (e.matches('.rov-hint') || e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
+    }).map(e => e.id || e.className || e.textContent);
+  });
+  assert.deepStrictEqual(under, [], 'the count hides no button, link or hint');
+  assert.strictEqual(await count.innerText(), '0/' + n);
+
+  // the arrow points up when the nearest rock is straight ahead
+  const aim = await p.evaluate(async () => {
+    const r = moonRocks[0].position;
+    moonViper.position.set(r.x, moonViper.position.y, r.z + 5); moonViper.rotation.y = 0;
+    await new Promise(f => setTimeout(f, 300));
+    return { arrow: +document.getElementById('hudArrow').dataset.deg, text: document.getElementById('hudNear').innerText };
+  });
+  assert.ok(Math.abs(aim.arrow) < 25 && /^[45] m$/.test(aim.text), 'nearest rock is 5 m ahead: ' + JSON.stringify(aim));
+
+  const collectAll = async () => {
+    for (let i = 0; i < n; i++) {
+      await p.evaluate(i => { moonViper.position.x = moonRocks[i].position.x; moonViper.position.z = moonRocks[i].position.z; }, i);
+      await p.waitForFunction(i => moonRocks[i].userData.collected, i, { timeout: 15000 });
+    }
+    await prize.waitFor({ state: 'visible', timeout: 15000 });
+  };
+  await collectAll();
+  assert.strictEqual(await count.innerText(), n + '/' + n);
+  await p.waitForTimeout(700);
+  const box = await prize.boundingBox(), v = p.viewportSize();
+  assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= v.width && box.y + box.height <= v.height, 'reward fits the screen: ' + JSON.stringify(box));
+  const reach = await prize.locator('button').evaluateAll(bs => bs.filter(b => {
+    const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !b.contains(top);
+  }).map(b => b.textContent));
+  assert.deepStrictEqual(reach, [], 'nothing covers the reward buttons');
+
+  await p.evaluate(() => { moonViper.position.x = 0; moonViper.position.z = 0; });
+  await prize.locator('[data-do="again"]').click();
+  await prize.waitFor({ state: 'hidden' });
+  await p.waitForTimeout(1200);                    // a pickup still in the air must not undo the reset
+  assert.match(await count.innerText(), /^[01]\//);
+  const back = await look();
+  const left = back.filter((r, i) => !(r.shown && r.scale === home[i].scale && r.y === home[i].y));
+  assert.ok(left.length <= 1, 'rocks are back as they were: ' + JSON.stringify(left));
+
+  await collectAll();
+  await prize.locator('[data-do="project"]').click();
+  await detailOpen(p);
+  assert.match(await title(p), /VIPER|rover/i);
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -635,6 +706,8 @@ async function movableBar(browser) {
     'keyboard': () => keyboard(browser),
     'how to explore': () => howToExplore(browser, 1440, 900),
     'how to explore, small window': () => howToExplore(browser, 1100, 700),
+    'rock game': () => rockGame(browser, { viewport: { width: 1440, height: 900 } }),
+    'rock game, phone': () => rockGame(browser, devices['iPhone 13']),
     'speed menu': () => speedMenu(browser),
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),

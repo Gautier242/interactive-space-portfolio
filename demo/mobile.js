@@ -224,6 +224,7 @@
       '<div class="m-sheet-h">Driving VIPER</div>' +
       '<div class="m-sheet-sec">The rover</div>' +
       '<ul>' +
+        '<li><b>Collect the green rocks.</b> Each one stands under a green beam of light, and the arrow at the top points to the nearest.</li>' +
         '<li><b>&#8593; &#8595;</b> drive forwards and backwards.</li>' +
         '<li><b>&#8592; &#8594;</b> steer left and right.</li>' +
         '<li><b>Hold</b> a button to keep moving; let go to stop.</li>' +

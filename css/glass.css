@@ -169,15 +169,15 @@ html:not(.mobile-device) .controls .bar-grip { min-width: 26px; padding: 0; colo
 .bar-grip svg { display: block; margin: auto; }
 html:not(.mobile-device) #legendText { top: calc(var(--head) + var(--row) + 54px); left: 32px; transform: none; max-width: min(500px, calc(100% - var(--cover) - 64px));
   padding: 20px 52px 18px 22px; font-size: 14px; background: rgba(10, 18, 36, .94); border: 1px solid var(--line); border-radius: 24px; backdrop-filter: none; }
-html:not(.mobile-device) :is(.rov-hint, .rov-hint.on) { left: 32px; top: calc(var(--head) + var(--row) + 54px); }
+html:not(.mobile-device) :is(.rov-hint, .rov-hint.on) { left: 32px; top: calc(var(--head) + var(--row) + 184px); }
 html:not(.mobile-device) .t3-pill { left: calc((100% - var(--cover)) / 2); bottom: 100px; }
 html:not(.mobile-device) #missionHud { top: calc(var(--head) + var(--row) + 54px); right: calc(var(--cover) + 16px); }
-html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) + 16px); padding: 12px 18px; border-radius: 999px; }
-html:not(.mobile-device) #missionIntro { padding-right: var(--cover); }
+html:not(.mobile-device) #missionExit { bottom: 100px; right: calc(var(--cover) + 16px); }
 /* full screen shows the map alone, without the title bar */
 html:not(.mobile-device) .left:fullscreen .controls { --bar-top: calc(var(--row) + 70px); }
 html:not(.mobile-device) .left:fullscreen :is(.t3-replay, .obj-toggle, .map-layout) { top: 20px; }
-html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHud) { top: calc(var(--row) + 70px); }
+html:not(.mobile-device) .left:fullscreen :is(#legendText, #missionHud) { top: calc(var(--row) + 70px); }
+html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200px); }
 
 @media (prefers-reduced-motion: reduce) {
   html:not(.mobile-device) :is(.right, .panel-grip) { transition: none; }
@@ -237,7 +237,8 @@ html:not(.mobile-device) .left:fullscreen :is(#legendText, .rov-hint, #missionHu
   .mobile-device:not(.m-full) :is(.m-help, .m-expand) { top: 60px; }
   .mobile-device:not(.m-full) .m-sheet { top: 104px; bottom: 32px; }
   .mobile-device:not(.m-full) .m-dock { bottom: 34px; }
-  .mobile-device:not(.m-full) .rov-hint { top: 104px; }
+  .mobile-device:not(.m-full) #missionHud { top: 106px; }
+  .mobile-device:not(.m-full) .rov-hint { top: 150px; }
 }
 /* Lying down, the map is narrower than the toolbar's full-size buttons. */
 @media (orientation: landscape) {
