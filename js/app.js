@@ -153,7 +153,7 @@ const PUBS = [
       ["images/rover-step1.webp", "The simulation", "A full simulation of the rover on loose soil is accurate, but takes about 90 minutes."],
       ["images/rover-step2.webp", "The equations", "Newton’s second law gives a first estimate of the position in an instant, but not a precise one."],
       ["images/rover-step3.webp", "The network", "A small neural network learns to correct this estimate, with the full simulations as reference."],
-      ["images/rover-step4.webp", "The result", "On a slope it had never seen, the error fell from 1.9 m to 6.1 cm."],
+      ["images/rover-step4.webp", "The result", "On a slope it had never seen, the error fell from 1.9 m to 6.1 cm."],
     ]
   },
   { 
@@ -182,7 +182,7 @@ const PUBS = [
       ["images/lunarfm-step2.webp", "The maps", "Six instruments, three missions. Each map shows a different property of the Moon."],
       ["images/lunarfm-step3.webp", "The training", "We hide most of each map, and the model learns to rebuild it. Three of its seven inputs are shown here."],
       ["images/lunarfm-step4.webp", "The regions", "Grouping what the model learned brings out known regions of the Moon, without giving it their names."],
-      ["images/lunarfm-step5.webp", "The minerals", "A simple model, trained on what LunarFM learned, predicts where titanium is. Above, the reference map."],
+      ["images/lunarfm-step5.webp", "The minerals", "From what LunarFM learned, a simple model predicts where titanium is on the Moon."],
     ]
   },
   { 
@@ -278,7 +278,7 @@ const PUBS = [
     steps: [
       ["images/megsai-step1.webp", "The images", "The Solar Dynamics Observatory photographs the Sun at several wavelengths."],
       ["images/megsai-step2.webp", "The model", "MEGS-AI learns the link between these images and the light measured at the same time."],
-      ["images/megsai-step3.webp", "The spectrum", "The goal: the strength of the Sun’s light at each wavelength. Example spectrum from Szenicer et al. (2019)."],
+      ["images/megsai-step3.webp", "The spectrum", "The goal: the Sun’s light at each wavelength. Curve from Szenicer et al. (2019)."],
     ]
   },
   { 
