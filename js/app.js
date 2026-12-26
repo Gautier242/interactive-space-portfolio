@@ -220,7 +220,14 @@ const PUBS = [
     venue: "International Astronautical Congress 2021",
     links: [{t: "Go to website: full report, executive summary and paper", u: "https://starship1.onuniverse.com/"},
             {t: "Read the paper on ResearchGate", u: "https://www.researchgate.net/publication/356285358_Solutions_for_Construction_of_a_Lunar_Base_A_Proposal_to_Use_the_SpaceX_Starship_as_a_Permanent_Habitat"}],
-    img: "images/ISU-starship-1000.webp"
+    img: "images/ISU-starship-1000.webp",
+    steps: [
+      ["images/isu-step1.webp", "The plan", "The whole construction, from the landing to the finished base, in about 180 days."],
+      ["images/isu-step2.webp", "Landing", "Two Starships land. One brings the construction crew, the other will become the base."],
+      ["images/isu-step3.webp", "Laying it down", "Cables and robots lay the ship on its side."],
+      ["images/isu-step4.webp", "Converting it", "The tanks are cut open, airlocks are added and the interior is assembled."],
+      ["images/isu-step5.webp", "Covering it", "Lunar soil is piled over the ship to protect the crew from radiation."],
+    ]
   },
   
   { 
