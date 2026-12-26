@@ -1080,15 +1080,16 @@ async function rockGame(browser, opts) {
   await p.context().close();
 }
 
-// Read at the very moment each picture is drawn: at the fastest speed the Earth
-// stays put in the view it carries along, and no bracket or planet blinks.
+// Read at the very moment each picture is drawn, at the fastest speed: the Earth
+// glides evenly over the whole map, stays put in the view of its own project,
+// and no bracket or planet blinks.
 async function steadyPicture(browser) {
   const p = await open(browser, { viewport: { width: 1440, height: 900 } });
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   await p.mouse.move(300, 450); await p.mouse.wheel(0, 120);
   await p.waitForTimeout(1800);
-  const s = await p.evaluate(() => new Promise(done => {
+  const film = () => p.evaluate(() => new Promise(done => {
     animationSpeed = 3;                             // the x6 button
     const draw = renderer.render, seen = [], light = new Set();
     renderer.render = function (sc, cam) {
@@ -1101,12 +1102,18 @@ async function steadyPicture(browser) {
       const r = draw.apply(this, arguments);
       if (seen.length === 90) {
         renderer.render = draw;
-        done({ light: [...light], jump: Math.max(...seen.slice(1).map((q, i) => Math.hypot(q[0] - seen[i][0], q[1] - seen[i][1]))) });
+        const steps = a => a.slice(1).map((q, i) => [q[0] - a[i][0], q[1] - a[i][1]]), most = a => Math.max(...a.map(q => Math.hypot(...q)));
+        done({ light: [...light], move: most(steps(seen)), jerk: most(steps(steps(seen))) });
       }
       return r;
     };
   }));
-  assert.ok(s.jump < 0.5, 'the Earth does not jump at x6: ' + s.jump + ' px');
+  const s = await film();
+  assert.ok(s.jerk < 0.5, 'the Earth glides evenly at x6: ' + s.jerk + ' px');
+  await p.evaluate(() => document.querySelector('.pub-card[data-id="swot"]').click());
+  await p.waitForTimeout(5000);
+  const near = await film();
+  assert.ok(near.move < 0.5, 'the Earth stays put in the view of its project: ' + near.move + ' px');
   assert.strictEqual(s.light.length, 1, 'the brackets do not blink: ' + s.light);
   assert.deepStrictEqual([...new Set(p.errors)], []);
   await p.context().close();
