@@ -606,7 +606,7 @@ async function shortText(browser, opts) {
     await p.waitForTimeout(900);
     const s = await look();
     assert.ok(s.shown && s.button && !s.heading, `${id} opens on top, button in view: ${JSON.stringify(s)}`);
-    for (const way of id === 'swot' ? ['#toFull', '#detailTitle', '#detailLead', '#detailImg'] : ['#toFull']) {
+    for (const way of id === 'swot' ? ['#toFull', '#detailTitle', '#detailLead', '#detailImg', '#detailDesc > p'] : ['#toFull']) {
       await p.evaluate(i => openProjectById(i), id);
       await p.click(way);
       await p.waitForTimeout(900);

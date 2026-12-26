@@ -103,7 +103,7 @@ html .detail-image:not(.about-image) { margin-bottom: 6px; }
 }
 .to-full[hidden] { display: none; }
 .to-full:hover { text-decoration: underline; text-underline-offset: 3px; }
-html:has(.full-text) :is(.detail-title, .detail-lead, #detailImg) { cursor: pointer; }
+html:has(.full-text) :is(.detail-title, .detail-lead, #detailImg, #detailDesc > :not(.full-text)) { cursor: pointer; }
 .fig-full { display: block; width: fit-content; margin: 0 0 22px; font-size: calc(12.5px * var(--list-font-scale)); color: var(--r-accent); }
 .about-image + .fig-full { display: none; }
 

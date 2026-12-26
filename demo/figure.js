@@ -16,6 +16,6 @@
 
   sheet.addEventListener('click', e => {
     if (e.target.closest('a') || String(getSelection())) return;   // a link, or text being selected
-    if (e.target.closest('#toFull, #detailTitle, #detailLead, #detailImg')) goToFullText();
+    if (e.target.closest('#toFull, #detailTitle, #detailLead, #detailImg, #detailDesc > :not(.full-text)')) goToFullText();
   });
 })();
