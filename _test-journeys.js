@@ -230,11 +230,24 @@ async function noPicture(browser, opts) {
   await p.click('.wel-go');
   await p.waitForTimeout(800);
   assert.ok(!await p.locator('.no-picture').count(), 'no message while the map draws');
+  // How much of the map is lit, on a real picture of the page.
+  const lit = async () => p.evaluate(async src => {
+    const img = new Image(); img.src = src; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 240) n++;
+    return n / (d.length / 4);
+  }, 'data:image/png;base64,' + (await p.screenshot({ clip: opts.isMobile ? { x: 60, y: 115, width: 260, height: 70 } : { x: 100, y: 150, width: 450, height: 550 } })).toString('base64'));
+  const before = await lit();
   await p.evaluate(() => { window.lose = renderer.getContext().getExtension('WEBGL_lose_context'); lose.loseContext(); });
   await p.waitForSelector('.no-picture button', { timeout: 3000 });
   assert.ok(await p.evaluate(() => { const b = document.querySelector('.no-picture button').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest('.no-picture'); }), 'the message is not covered');
   await p.evaluate(() => lose.restoreContext());
   await p.waitForSelector('.no-picture', { state: 'detached', timeout: 3000 });
+  await p.waitForTimeout(1200);
+  const after = await lit();
+  assert.ok(before > 0.002 && after > before * 0.6, 'the map is drawn again: ' + before + ' then ' + after);
   assert.deepEqual([...new Set(p.errors)], [], 'no script error when the picture comes back');
   await p.context().close();
 
@@ -1112,7 +1125,10 @@ async function steadyPicture(browser) {
   assert.ok(s.jerk < 0.5, 'the Earth glides evenly at x6: ' + s.jerk + ' px');
   await p.evaluate(() => document.querySelector('.pub-card[data-id="swot"]').click());
   await p.waitForTimeout(5000);
-  const near = await film();
+  // Opening a project pauses time: start it again, or a still Earth proves nothing.
+  const earth = () => p.evaluate(() => { pausedPlanets = false; return bodies.Earth.mesh.position.toArray(); });
+  const from = await earth(), near = await film(), to = await earth();
+  assert.ok(Math.hypot(...to.map((v, i) => v - from[i])) > 0.1, 'the Earth travels while it is filmed');
   assert.ok(near.move < 0.5, 'the Earth stays put in the view of its project: ' + near.move + ' px');
   assert.strictEqual(s.light.length, 1, 'the brackets do not blink: ' + s.light);
   assert.deepStrictEqual([...new Set(p.errors)], []);
