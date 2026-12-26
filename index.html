@@ -12,8 +12,9 @@
   if (isMobile) {
     document.documentElement.classList.add('mobile-device');
   }
-  // the reader's choice of page, before the first paint
-  try { document.documentElement.dataset.read = localStorage.readMode === 'night' ? 'night' : 'day'; } catch (e) {}
+  // the reader's choice of page, before the first paint: dark unless chosen white
+  document.documentElement.dataset.read = 'night';
+  try { if (localStorage.pageMode === 'day') document.documentElement.dataset.read = 'day'; } catch (e) {}
 })();
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -130,6 +131,7 @@
     <!-- Detail View -->
     <div class="detail-view" id="detailView">
       <div class="detail-header">
+        <button type="button" class="detail-back" onclick="hideDetail()" title="Back to the list of projects" aria-label="Back to the list of projects"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button class="detail-close" onclick="hideDetail()" title="Close">×</button>
         <h2 id="detailHeaderTitle">Publication Details</h2>
         
@@ -137,7 +139,7 @@
             <span class="text-size-label">SET TEXT SIZE:</span>
             <button onclick="changeGlobalTextSize(-0.1)" title="Decrease text size">−</button>
             <button onclick="changeGlobalTextSize(0.1)" title="Increase text size">+</button>
-            <button type="button" class="read-mode" onclick="toggleReadMode()" title="Switch between a white page and a dark page" aria-label="Switch between a white page and a dark page"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 2a10 10 0 0 1 0 20z"/></svg></button>
+            <button type="button" class="read-mode" onclick="toggleReadMode()" title="Switch between the cinema look and the reading page" aria-label="Switch between the cinema look and the reading page"><svg class="to-book" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/></svg><svg class="to-film" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18v10H3zM3 10l-.6-3.6L20 3l.7 3.500zM8 5.300l2.500 3.300M14 4.200l2.500 3.300"/></svg></button>
         </div>
         </div>
       <div class="detail-content">

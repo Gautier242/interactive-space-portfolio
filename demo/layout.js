@@ -54,6 +54,23 @@
     if (keep) try { share ? localStorage.setItem(KEY, share) : localStorage.removeItem(KEY); } catch (_) {}
   }
   setShare(share);
+
+  // ---- fold the panel away: its arrow, then a button or the bar to reopen ----
+  const button = (cls, text, html) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = html;
+    return b;
+  };
+  const ARROW = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  const folder = button('panel-fold', 'Hide the projects, show the solar system alone', ARROW);
+  const opener = button('panel-open', 'Show the projects', ARROW + '<span>Projects</span>');
+  document.querySelector('.section-title').prepend(folder);
+  panel.before(opener);
+  const folded = () => root.classList.contains('panel-folded');
+  const fold = on => root.classList.toggle('panel-folded', on);   // showDetail() unfolds too
+  folder.addEventListener('click', () => { fold(true); opener.focus(); });
+  opener.addEventListener('click', () => { fold(false); folder.focus(); });
+
   let from = null;                    // pointer x and share where the drag began
   grip.addEventListener('pointerdown', e => {
     if (e.button) return;
@@ -62,9 +79,12 @@
     root.classList.add('sizing');
   });
   grip.addEventListener('pointermove', e => {
-    if (from && e.clientX !== from[0]) setShare(from[1] + (from[0] - e.clientX) / innerWidth * 100);
+    if (!from || e.clientX === from[0]) return;
+    fold(false);
+    setShare(from[1] + (from[0] - e.clientX) / innerWidth * 100);
   });
   grip.addEventListener('lostpointercapture', e => {
+    fold(false);                      // a plain click reopens it
     if (from && e.clientX !== from[0]) setShare(measured(), true);   // what the window really allowed
     from = null;
     root.classList.remove('sizing');
@@ -74,6 +94,7 @@
     const step = { ArrowLeft: 4, ArrowRight: -4 }[e.key];
     if (!step) return;
     e.preventDefault(); e.stopPropagation();
+    if (folded()) return fold(step < 0);
     setShare((share || measured()) + step, true);
   });
 
@@ -129,8 +150,8 @@
   wide.className = 'detail-wide';
   const syncWide = () => {
     const on = root.classList.contains('read-wide');
-    wide.textContent = on ? 'Show the map' : 'Expand';
-    wide.title = on ? 'Back to the project beside the map' : 'Read this project over the whole window';
+    wide.textContent = on ? 'Show solar system' : 'Expand';
+    wide.title = on ? 'Back to the project beside the solar system' : 'Read this project over the whole window';
   };
   syncWide();
   wide.addEventListener('click', () => { root.classList.toggle('read-wide'); syncWide(); });

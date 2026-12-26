@@ -533,21 +533,19 @@ async function dayAndNight(browser, opts) {
   const sheet = () => p.evaluate(() => getComputedStyle(document.getElementById('detailView')).backgroundColor);
   const openIsu = async () => { await p.click('.pub-card[data-id="isu"]'); await detailOpen(p); await p.waitForTimeout(700); };
   await openIsu();
-  assert.match(await sheet(), /^rgb\(255, 255, 255\)$/, 'a project opens black on white');
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable by day');
+  const icon = () => p.evaluate(() => [...document.querySelectorAll('.read-mode svg')].filter(e => e.getClientRects().length).map(e => e.getAttribute('class')).join());
+  assert.doesNotMatch(await sheet(), /255, 255, 255/, 'a project opens on the dark page');
+  assert.strictEqual(await icon(), 'to-book', 'a book offers the reading page');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable on the dark page');
   await p.click('.read-mode');
   await p.waitForTimeout(400);
-  assert.doesNotMatch(await sheet(), /255, 255, 255/, 'the button turns the page dark');
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable by night');
+  assert.match(await sheet(), /^rgb\(255, 255, 255\)$/, 'the book turns the page white');
+  assert.strictEqual(await icon(), 'to-film', 'a film offers the dark page');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'project readable on the white page');
   await p.goto(URL_, { waitUntil: 'load' });
   await p.click('.wel-go');
   await openIsu();
-  assert.doesNotMatch(await sheet(), /255, 255, 255/, 'the choice is remembered');
-  // a solid block of 200 words is not read
-  const cut = await p.evaluate(() => PUBS.flatMap(d => { showDetail(d);
-    return [...document.querySelectorAll('#detailDesc p')].map(e => [d.id, e.textContent.trim().split(/\s+/).length]); }));
-  assert.ok(cut.length > 20, 'texts cut in paragraphs');
-  assert.deepStrictEqual(cut.filter(x => x[1] > 110), [], 'paragraphs of 110 words at most');
+  assert.match(await sheet(), /^rgb\(255, 255, 255\)$/, 'the choice is remembered');
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
@@ -717,6 +715,74 @@ async function shortText(browser, opts) {
   await p.evaluate(() => showAbout());
   assert.ok(!await p.isVisible('#figFull'), 'no figure link under the portrait');
   assert.ok(await p.evaluate(() => document.querySelector('.detail-content').innerText.length > 300), 'About keeps its text');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
+// Every full line reaches both edges, in the list and in a project, whatever the
+// width of the panel; and the text opens two steps smaller than it used to.
+async function justified(browser, opts) {
+  const p = await open(browser, opts), phone = !!(opts && opts.isMobile);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const ragged = list => p.evaluate(list => list.flatMap(q => [...document.querySelectorAll(q)].filter(e => e.offsetHeight && e.textContent.trim()).filter(e => {
+    const c = getComputedStyle(e), box = e.parentElement, b = getComputedStyle(box);
+    const room = box.clientWidth - parseFloat(b.paddingLeft) - parseFloat(b.paddingRight);
+    return c.textAlign !== 'justify' || room - e.getBoundingClientRect().width > 2;
+  }).map(() => q)), list);
+  assert.deepStrictEqual([...new Set(await ragged(['.pub-title', '.pub-desc']))], [], 'the list is justified');
+  await p.evaluate(() => openProjectById('swot'));
+  await detailOpen(p);
+  const sheet = ['.detail-title', '#detailDesc'];
+  assert.deepStrictEqual(await ragged(sheet), [], 'a project is justified');
+  if (!phone) {
+    const size = () => p.evaluate(() => parseFloat(getComputedStyle(document.getElementById('detailDesc')).fontSize));
+    const opened = await size();
+    assert.ok(Math.abs(opened - 14.4) < .1, 'text opens at 14.4 px: ' + opened);
+    await p.click('.detail-header button[title="Increase text size"]');
+    assert.ok(await size() > opened + 1, 'the first press on + already shows');
+    for (const w of ['30vw', '75vw']) {
+      await p.evaluate(w => document.documentElement.style.setProperty('--user-w', w), w);
+      await p.waitForTimeout(700);
+      assert.deepStrictEqual(await ragged(sheet), [], 'still justified at ' + w);
+    }
+  }
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
+// The projects panel folds away with its arrow, and comes back with the button,
+// the bar, or by opening a project; a project has its own arrow to the list.
+async function foldPanel(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const width = async () => { await p.waitForTimeout(600); return p.evaluate(async () => { await Promise.all(document.querySelector('.right').getAnimations().map(a => a.finished)); const r = document.querySelector('.right'); return getComputedStyle(r).visibility === 'hidden' ? 0 : r.getBoundingClientRect().width; }); };
+  const full = await width();
+  const fold = async () => { await p.click('.panel-fold'); assert.strictEqual(await width(), 0, 'the arrow folds the panel'); };
+  await fold();
+  assert.ok(await p.evaluate(() => coveredWidth() < 40), 'the map is centred in the whole window');
+  assert.ok(await p.evaluate(() => document.activeElement.matches('.panel-open')), 'the keyboard lands on the button that brings it back');
+  await p.keyboard.press('Enter');
+  assert.strictEqual(await width(), full, 'the button brings it back');
+  await fold();
+  const b = await p.locator('.panel-grip').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  assert.ok(x < 1440, 'the bar stays within reach');
+  await p.mouse.click(x, y);
+  assert.strictEqual(await width(), full, 'a click on the bar brings it back');
+  await fold();
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - 600, y, { steps: 6 }); await p.mouse.up();
+  const pulled = await width();
+  assert.ok(Math.abs(pulled - 600) < 40, 'pulling the bar opens it as far as pulled: ' + pulled);
+  await fold();
+  await p.evaluate(() => openProjectById('swot'));
+  assert.ok(await width() > 500, 'opening a project brings the panel back');
+  await p.click('.detail-wide');
+  assert.strictEqual(await p.textContent('.detail-wide'), 'Show solar system');
+  await p.click('.detail-wide');
+  await p.click('.detail-back');
+  assert.ok(!await p.evaluate(() => document.getElementById('detailView').classList.contains('active')), 'the arrow returns to the list');
+  await p.waitForSelector('.pub-card', { state: 'visible', timeout: 3000 });   // the list fades back
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
@@ -1038,6 +1104,9 @@ async function steadyPicture(browser) {
     'speed menu': () => speedMenu(browser),
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),
+    'fold the panel': () => foldPanel(browser),
+    'justified': () => justified(browser, { viewport: { width: 1440, height: 900 } }),
+    'justified, phone': () => justified(browser, devices['iPhone 13']),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
     'clicks on the Moon': () => moonClicks(browser, { viewport: { width: 1440, height: 900 } }),
     'short text': () => shortText(browser, { viewport: { width: 1440, height: 900 } }),

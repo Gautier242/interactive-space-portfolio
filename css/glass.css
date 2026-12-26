@@ -21,6 +21,9 @@ html:not(.mobile-device) {
 /* reading a project over the whole window */
 html.read-wide:not(.mobile-device):has(#detailView.active) { --panel-w: calc(100vw - 2 * var(--gap)); }
 html.read-wide:has(#detailView.active) :is(.panel-grip, .left > :not(canvas)) { visibility: hidden; }
+/* the panel folded away: only its bar and a button stay on the edge */
+html.panel-folded:not(.mobile-device) { --panel-w: 0px; }
+html.panel-folded .right { visibility: hidden; }
 html:not(.mobile-device) .left:fullscreen { --cover: 0px; }
 
 /* ---- the map, and the title bar over it --------------------------------- */
@@ -59,7 +62,7 @@ html:not(.mobile-device) .right {
   background: rgba(10, 18, 38, .78);
   backdrop-filter: blur(26px) saturate(1.3);
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
-  transition: width .3s ease;
+  transition: width .3s ease, visibility .3s;
 }
 /* its left edge can be dragged */
 .panel-grip {
@@ -113,7 +116,20 @@ html:not(.mobile-device) .detail-view { container-type: inline-size; }
 /* the sheet is see-through: the list behind it must not show, nor take the focus */
 html:not(.mobile-device) .right:has(#detailView.active) > :not(#detailView) { visibility: hidden; }
 html:not(.mobile-device) .detail-header { padding: 16px 24px; }
-html:not(.mobile-device) .detail-close { width: 36px; height: 36px; border-radius: 50%; font-size: 20px; }
+html:not(.mobile-device) :is(.detail-close, .detail-back) { flex: none; width: 36px; height: 36px; border-radius: 50%; font-size: 20px; }
+html:not(.mobile-device) .panel-fold {
+  width: 36px; height: 36px; margin-right: 12px; flex: none; cursor: pointer; color: #fff;
+  display: grid; place-items: center; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .06);
+}
+html:not(.mobile-device) .panel-fold:hover { background: rgba(255, 255, 255, .2); }
+.panel-open {
+  position: absolute; z-index: 13; top: calc(var(--head) + 4px); right: calc(var(--gap) + 8px); display: none;
+  align-items: center; gap: 6px; height: 38px; padding: 0 16px 0 10px; border-radius: 999px; cursor: pointer;
+  font: 600 13px/1 Inter, system-ui, sans-serif; color: #fff; background: var(--glass); border: 1px solid var(--line);
+}
+html.panel-folded .panel-open { display: flex; }
+.panel-open:hover { background: rgba(40, 60, 100, .8); }
 html:not(.mobile-device) .detail-wide {
   height: 36px; padding: 0 16px; margin-left: auto; border-radius: 999px; cursor: pointer;
   font: 600 14px/1 Inter, system-ui, sans-serif; color: #fff;
@@ -200,7 +216,7 @@ html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200
   width: 36px; height: 36px; border-radius: 50%; color: #fff;
   border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .06);
 }
-.mobile-device .detail-close { width: 40px; height: 40px; border-radius: 50%; }
+.mobile-device :is(.detail-close, .detail-back) { flex: none; width: 40px; height: 40px; border-radius: 50%; }
 .mobile-device .institution-title {
   padding: 12px 6px 4px; margin: 0; border: 0; background: none; box-shadow: none;
   font-weight: 500; letter-spacing: 0; color: #9fc0f0;

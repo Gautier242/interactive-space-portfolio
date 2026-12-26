@@ -442,7 +442,6 @@ a:hover {
   color: #dbe7ff;
   line-height: 1.4;
   margin-bottom: 8px;
-  text-align: left;
 }
 .pub-meta {
   font-size: 1px;
@@ -512,7 +511,7 @@ a:hover {
   background: var(--panel);
   z-index: 10;
 }
-.detail-close {
+:is(.detail-close, .detail-back) {
   background: rgba(255,255,255,.1);
   border: 1px solid rgba(255,255,255,.2);
   color: var(--ink);
@@ -526,7 +525,7 @@ a:hover {
   font-size: 16px;
   transition: all 0.2s;
 }
-.detail-close:hover {
+:is(.detail-close, .detail-back):hover {
   background: rgba(255,255,255,.2);
 }
 .detail-content {
@@ -599,7 +598,6 @@ a:hover {
   font-size: 15px;
   color: #dbe7ff;
   line-height: 1.6;
-  text-align: left;
 }
 .detail-extended {
   clear: both;
@@ -1118,7 +1116,6 @@ a:hover {
   margin-bottom: 12px;
   font-size: 20px;
   line-height: 1.2;
-  text-align: left;
 }
 
 .mobile-device .detail-inst {
@@ -1133,12 +1130,9 @@ a:hover {
 }
 
 .mobile-device .detail-desc {
-  text-align: left;
   line-height: 1.6;
   font-size: 15px;
   margin-top: 12px;
-  text-align: left;
-  text-justify: inter-word;
   /* Always start below the picture from far left to far right */
 }
 
@@ -1154,7 +1148,6 @@ a:hover {
   margin-bottom: 16px;
   font-size: 15px;
   line-height: 1.6;
-  text-align: left;
   /* Starts from far left below the picture, just like authors/venue */
 }
 

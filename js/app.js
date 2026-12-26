@@ -450,6 +450,7 @@ function renderPublications() {
 }
 
 function showDetail(item) {
+  document.documentElement.classList.remove('panel-folded');   // layout.js
   const detailView = document.getElementById('detailView');
   const detailImageContainer = document.getElementById('detailImageContainer');
   const detailImg = document.getElementById('detailImg');
@@ -2991,12 +2992,12 @@ addEventListener('load', () => {
 
 setTimeout(() => initMoonSurface(), 500);
 
-let globalFontScale = 1.1;
+let globalFontScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--list-font-scale')) || 1;
 // A project on a white page or a dark one; the head script restores the choice.
 function toggleReadMode() {
   const root = document.documentElement;
   root.dataset.read = root.dataset.read === 'night' ? 'day' : 'night';
-  try { localStorage.readMode = root.dataset.read; } catch (e) { /* private window: this visit only */ }
+  try { localStorage.pageMode = root.dataset.read; } catch (e) { /* private window: this visit only */ }
 }
 
 function changeGlobalTextSize(delta) {
