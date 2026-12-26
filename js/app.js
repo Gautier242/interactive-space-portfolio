@@ -190,14 +190,14 @@ const PUBS = [
     title: "Habitable Worlds Observatory: AI/ML", 
     summary: "As part of the HWO AI working group, I contributed to the design of ML tools across two tracks: (1) enhancing mission design & operations and (2) models and tools for processing/analysis of observational data.",
     inst: "NASA JET PROPULSION LABORATORY", 
-    subInst: "NASA JPL · Abstract, AGU 2024 · Dr. Thomas Lu",
+    subInst: "NASA JPL · Poster, AGU 2024 · Dr. Thomas Lu",
     icon: "https://picsum.photos/seed/hwo/400/300", 
     body: "HWO",  // Linked to HWO satellite
     desc: "Contributing to NASA’s next flagship exoplanet mission, the Habitable Worlds Observatory, through participation in the AI and ML working group for mission operations, and data analysis. This work explores how intelligent algorithms can optimize many capabilities of the HWO including observation schedules, automate telescope operations, and enhance analysis of faint exoplanet signals, addressing the grand challenge of detecting biosignatures on distant Earth-like planets.",
     extendedDesc: "As part of HWO development, early stage working groups have been constituted including on AI. As part of several AI working groups, I contributed to investigating machine learning strategies to support different capabilities of this future flagship telescope.<br><br>On the mission operations side, we thought of how  AI could improve planners to autonomously schedule observations and calibrations, making real-time decisions to maximize the telescope’s productivity.<br><br>For data analysis, we analyzed the possibility of having  ML models to sift through vast astronomical datasets and identify spectral or imaging clues indicative of exoplanets and potential biosignatures. The context is analogous to what the James Webb Space Telescope achieved, but HWO aims even further: directly imaging Earth-sized exoplanets in the habitable zone, which pushes the limits of sensitivity and data volume. AI tools will help isolate exoplanet light from overwhelming starlight, using advanced signal processing and anomaly detection to spot atmospheric biomarkers.<br><br>We also contributed to a community white paper outlining how AI can assist in HWO’s mission architecture and science workflows. By embedding AI into this flagship’s design from the start, the project exemplifies how autonomous systems and human scientists can collaborate to accelerate discovery. The HWO AI/ML effort is thus paving the way for more efficient, insightful exoplanet exploration, potentially transforming how we search for life beyond our solar system.",
     authors: "V. Da Poian, U. Rebbapragada, <strong>G. Bardi</strong>, et al.", 
     venue: "AGU 2024", 
-    links: [{t: "Link to AGU abstract", u: "https://www.nasa.gov/"}],
+    links: [{t: "AGU 2024 poster", u: "https://ntrs.nasa.gov/citations/20240015591"}],
     img: "images/hwo-1000.webp"
   },
   { 
@@ -212,7 +212,7 @@ const PUBS = [
     extendedDesc: "This project addressed a key space weather challenge: improving the predictions of solar EUV flux in wavelength bands that aren’t directly measured at all times. By adapting the datasets and testing new architectures, we trained new neural networks, such as KANs (Kolmogorov-Arnold Networks), on historical data where both imaging and spectral readings were available, learning the complex mapping from 2D solar images to full spectral irradiance curves.<br><br>The model ingests multi-band ultraviolet images from SDO/AIA (Atmospheric Imaging Assembly) instruments and outputs an estimated spectrum (e.g. data the EUV sensors like SDO/EVE would provide). By capturing correlations between the sun’s visible coronal structures and its emitted spectrum, our approach can fill in missing data during instrument outages or when only imagers are active.<br><br>MEGS-AI (Machine-learning EUV Global Spectrum from AIA) employs deep learning architectures to achieve high accuracy, and it continues to improve as more labeled data (image-spectrum pairs) are accumulated. Using previous project SuNeRF to provide estimations of images of the Sun seen from the surface of Mars, MEGS-AI can then provide predictions of the full irradiance spectrum that can be validated against measurements performed by MAVEN (Mars Atmosphere and Volatile EvolutioN) probe.<br><br>This work can  offer a real-time proxy for solar irradiance, which is a key input for models of Earth’s ionosphere, satellite drag calculations, and radiation dose forecasting for astronauts. In essence, this project aims at  demonstrating how AI can act as a virtual sensor in space science, augmenting physical instruments and ensuring robustness in crucial space weather data streams.",
     authors: "<strong>G. Bardi</strong>, B. Isola, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
-    links: [{t: "Accepted for oral presentation - link to abstract", u: "https://fdl.ai/"}],
+    links: [{t: "FDL website", u: "https://fdl.ai/"}],
     img: "images/megsai-1000.webp"
   },
   { 
@@ -227,7 +227,7 @@ const PUBS = [
     extendedDesc: "In this interdisciplinary heliophysics project (part of NASA’s FDL AI accelerator), we built on top of the existing first 3D model of the sun (SuNeRF) leveraging NeRF technique typically  used for photorealistic scene reconstruction. This model  combines images from multiple spacecrafts (e.g. SDO/AIA and STEREO) to feed a neural network that learns a volumetric representation of the solar corona.<br><br>The resulting “SuNeRF” model is a four-dimensional dataset (3D space + time) that shows values of emission and absorption in the sun . Technically, the neural network encodes the physics of light transport through glowing plasma, allowing it to infer hidden structures between observed viewpoints. The reconstructed output can be rendered from any angle, providing scientists estimations of visualizations not observed at a given time or never observed before.<br><br>We contributed to improve this model by adding more physics into the model to predict not only emission and absorption but temperature and density as more useful insights for scientists. This original application of NeRF to solar physics opens the door for AI-driven models in space science ultimately improving our knowledge of the sun and coronal mass ejections that can affect satellites and power grids.",
     authors: "B. Isola, <strong>G. Bardi</strong>, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
-    links: [{t: "Accepted for interactive presentation - link to abstract", u: "https://fdl.ai/"}],
+    links: [{t: "FDL website", u: "https://fdl.ai/"}],
     img: "images/SUNERF-1000.webp"
   }
 ];
@@ -775,7 +775,7 @@ function linkLabel(l) {
   if (/researchgate\.net/.test(u)) return 'ResearchGate';
   if (/full paper/i.test(l.t)) return 'Full paper';
   if (/lab page/i.test(l.t)) return 'Lab page';
-  if (/website/i.test(l.t)) return 'Website';
+  if (/to website/i.test(l.t)) return 'Website';
   return l.t;
 }
 
