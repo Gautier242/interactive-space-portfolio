@@ -592,6 +592,10 @@ async function figureSteps(browser, opts) {
   await p.waitForSelector('#figSteps [aria-pressed]');
   const first = await now();
   assert.strictEqual(first.on, 0, 'opens on the first step');
+  assert.ok(await p.evaluate(() => document.querySelector('#figSteps p').getBoundingClientRect().bottom < document.getElementById('detailImg').getBoundingClientRect().top + 2), 'the sentence comes before its picture');
+  assert.ok(await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }), was = [moonSurfaceActive, moonViper, roverBoost];
+    moonSurfaceActive = true; moonViper = moonViper || {}; document.querySelector('#figSteps .play').dispatchEvent(e);
+    [moonSurfaceActive, moonViper, roverBoost] = was; return !e.defaultPrevented; }), 'Space presses the button, not the rover');
   await p.waitForFunction(() => document.querySelectorAll('#figSteps [aria-pressed]')[1].getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
   const seen = new Set();
   const steps = p.locator('#figSteps [aria-pressed]');
@@ -606,6 +610,9 @@ async function figureSteps(browser, opts) {
     seen.add(s.img + s.text);
     const h = await steps.nth(i).evaluate(b => b.getBoundingClientRect().height);
     assert.ok(h >= 32, 'step button easy to press: ' + h);
+    await p.waitForTimeout(700);
+    const cut = await p.evaluate(() => document.getElementById('detailImg').getBoundingClientRect().bottom - Math.min(innerHeight, document.getElementById('detailView').getBoundingClientRect().bottom));
+    assert.ok(cut <= 1, 'the chosen picture is in view, cut by ' + cut);
   }
   assert.strictEqual(seen.size, 4, 'four pictures, four sentences');
   await p.waitForTimeout(6500);
@@ -679,6 +686,7 @@ async function shortText(browser, opts) {
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
   await p.evaluate(() => showAbout());
   assert.ok(!await p.isVisible('#toFull'), 'no button without a detailed text');
+  assert.ok(!await p.isVisible('#figFull'), 'no figure link under the portrait');
   // Every project: same format, nothing lost from the full text, honest links.
   const all = await p.evaluate(() => PUBS.filter(x => x.id !== 'about').map(x => {
     showDetail(x);

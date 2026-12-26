@@ -2916,7 +2916,7 @@ const KEY_TO_DIR = { ArrowUp: 'forward', ArrowDown: 'backward', ArrowLeft: 'left
 document.addEventListener('keydown', e => {
   if (!moonSurfaceActive || !moonViper) return;
   if (e.key === ' ') {
-    if (e.target.closest('#toFull')) return; // goes to the detailed text of a project
+    if (e.target.closest('#toFull, #figSteps')) return; // the buttons of a project
     e.preventDefault(); // prevent page scroll
     roverBoost = true;
     return;

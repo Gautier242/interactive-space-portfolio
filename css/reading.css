@@ -105,7 +105,7 @@ html .detail-image:not(.about-image) { margin-bottom: 6px; }
 .to-full:hover { text-decoration: underline; text-underline-offset: 3px; }
 html:has(.full-text) :is(.detail-title, .detail-lead, #detailImg, #detailDesc > :not(.full-text)) { cursor: pointer; }
 /* a figure told in steps: one button and one sentence per picture */
-.fig-steps { margin: 4px 0 10px; }
+.fig-steps { margin: 0 0 8px; }
 .fig-steps[hidden] { display: none; }
 .fig-steps .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .fig-steps button {

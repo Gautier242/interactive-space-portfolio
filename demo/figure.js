@@ -7,13 +7,17 @@
 (function () {
   const sheet = document.getElementById('detailView');
 
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function bringUp(el) {
+    const top = sheet.querySelector('.detail-header').getBoundingClientRect().bottom + 12;
+    sheet.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: still.matches ? 'auto' : 'smooth' });
+  }
   function goToFullText() {
     const text = sheet.querySelector('.full-text');
     if (!text) return;
-    const top = sheet.querySelector('.detail-header').getBoundingClientRect().bottom + 12;
     text.focus({ preventScroll: true });
-    sheet.scrollBy({ top: text.getBoundingClientRect().top - top,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    bringUp(text);
   }
 
   sheet.addEventListener('click', e => {
@@ -23,7 +27,6 @@
 
   const STEP_MS = 5000;
   const img = document.getElementById('detailImg'), box = document.getElementById('figSteps');
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
   let timer = 0, turn = 0;
 
   window.figureSteps = function (item) {
@@ -64,7 +67,11 @@
       text.setAttribute('aria-live', on ? 'off' : 'polite');
     }
     play.onclick = () => run(!timer);
-    buttons.forEach((b, i) => { b.onclick = () => { run(false); show(i); }; });
+    buttons.forEach((b, i) => { b.onclick = () => {
+      run(false);
+      show(i);
+      if (img.getBoundingClientRect().bottom > sheet.getBoundingClientRect().bottom) bringUp(box);
+    }; });
     show(0, false);
     run(!still.matches);
   };
