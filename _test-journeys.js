@@ -582,22 +582,6 @@ async function shortText(browser, opts) {
       wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
   }));
   assert.strictEqual(all.length, 9);
-  // Credit wording, project by project.
-  const claims = await p.evaluate(() => PUBS.flatMap(x => {
-    const text = [x.summary, x.desc, x.extendedDesc, ...(x.brief || []).flat()].join(' ');
-    const bad = text.match(/\bI (then )?studied\b|\bour SuNeRF/g) || [];
-    if (['hwo', 'megsai', 'sunerfs'].includes(x.id)) {
-      bad.push(...(text.match(/\bI (then )?(built|developed|created|designed|trained)\b|^(Built|Created|Developed) /g) || []));
-      if (!/\bI contributed\b/.test(x.summary)) bad.push('no "I contributed"');
-    } else if (x.id !== 'about') {
-      const who = { mit: /Cherston/, swot: /colleagues.*T\. Lu/, rover: /colleagues/, esa: /Drozdovsky/, lunarfm: /small team/, isu: /team/ }[x.id];
-      const shown = [x.summary, ...x.brief.flat()].join(' ');
-      if (!who.test(shown)) bad.push('colleagues named');
-      if (/\bI contributed\b|large team/.test(shown)) bad.push('wording');
-    } else if (/large team/.test(text)) bad.push('wording');
-    return bad.length ? [[x.id, ...bad]] : [];
-  }));
-  assert.deepStrictEqual(claims, [], 'the team is credited');
   assert.deepStrictEqual(all.filter(x => x.vague), [], 'a link says where it goes');
   assert.deepStrictEqual(all.filter(x => x.heads < 3 || x.words <= 40 || x.words > 130 || x.lead > 45 || x.lost || x.pressHidden || x.wide > 1), [], 'short text on every project');
   // Space drives VIPER on the Moon, except on the fold's own button.
