@@ -117,7 +117,7 @@
           c += vec3(1.0, 0.24, 0.05) * p * (0.25 + 1.6 * gas) * exp(-h * 15.0) * 0.9;
           // mass ejection: bright front, dark cavity, bright core of cool gas
           if (uPhase > 0.0) {
-            float grow = 0.12 + 4.4 * uPhase;
+            float grow = 0.05 + 0.50 * uPhase;   // half a solar radius high at the most
             float up = (r * dot(d, uAxis) - 1.0) / grow;                      // 0 at the surface, 1 at the front
             float side = r * dot(d, normalize(cross(uAxis, cameraPosition))) / grow;
             float open = 0.30 + 0.70 * sqrt(clamp(up, 0.0, 1.0));             // narrow foot, wide head
