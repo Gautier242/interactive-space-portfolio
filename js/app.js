@@ -103,13 +103,18 @@ const PUBS = [
   { 
     id: "swot", 
     title: "From Space to Sea: an application of machine learning to identify soliton in SWOT satellite data", 
-    summary: "Built a CV pipeline to detect and track internal waves (solitons) in SWOT imagery to support large‑scale ocean studies; recognized with a JPL Spotlight Technology Award.",
+    summary: "I built a computer vision pipeline that finds internal waves (solitons) in images from the SWOT satellite, to support ocean studies on a large scale. Recognized with a JPL Spotlight Technology Award.",
+    brief: [
+      ["The problem", "Internal waves influence how the ocean mixes and how its energy is spread. Finding them in satellite images used to take a lot of manual work."],
+      ["What I did", "I developed image analysis algorithms that spot solitons on the ocean surface and help follow them from one satellite pass to the next. The processing runs in parallel, and the model is designed to keep improving as new SWOT data arrives."],
+      ["The result", "The pipeline can analyze hundreds of thousands of sea surface height images. It was delivered as a practical software tool. The work was presented in a talk at AGU 2024, and a paper is in progress."],
+    ],
     inst: "NASA JET PROPULSION LABORATORY", 
     subInst: "NASA JPL · Oral presentation, AGU 2024 · paper in progress · Dr. Thomas Lu",
     icon: "https://picsum.photos/seed/swot/400/300", 
     body: "Earth",
     desc: "Built a computer vision pipeline to automatically detect internal ocean waves (solitons) in several hundreds of thousands satellite images from the Surface Water and Ocean Topography (SWOT) mission. The model processes high-resolution remote sensing imagery and applies image cleansing as well as enhancing before automatically identifying wave patterns on the ocean surface. This software provides oceanographers with a novel capability to quickly identify ocean features and thus perform this at global scales.",
-    extendedDesc: "This project applied deep learning and computer vision to SWOT’s satellite imagery to identify internal wave phenomena that were previously labor-intensive to find. I developed custom image analysis algorithms to spot patterns of soliton on the ocean surface to better understand their propagation across sequential swaths.<br><br>Several signal preprocessing steps and a continual learning strategy were integrated so that the model improves as more SWOT data streams in. By developing parallelization capabilities in the preprocessing and detection pipelines the resulting system can analyze hundreds of thousands of images representing SWOT’s sea surface height (SSH) data, detecting internal wave events that influence ocean mixing and energy repartition.<br><br>This work provides: oceanographers with an automated, scalable method to detect internal waves across the globe, enabling insights into ocean energy transport. The pipeline’s output has been delivered as a practical software tool, accelerating feature detection with an AI-assisted approach."+
+    extendedDesc: "This project applied deep learning and computer vision to SWOT’s satellite imagery to identify internal wave phenomena that were previously labor-intensive to find. I developed custom image analysis algorithms to spot patterns of soliton on the ocean surface to better understand their propagation across sequential swaths.<br><br>Several signal preprocessing steps and a continual learning strategy were integrated so that the model improves as more SWOT data streams in. By developing parallelization capabilities in the preprocessing and detection pipelines the resulting system can analyze hundreds of thousands of images representing SWOT’s sea surface height (SSH) data, detecting internal wave events that influence ocean mixing and energy repartition.<br><br>This work provides oceanographers with an automated, scalable method to detect internal waves across the globe, enabling insights into ocean energy transport. The pipeline’s output has been delivered as a practical software tool, accelerating feature detection with an AI-assisted approach."+
     "<br><br><strong>Acknowledgment</strong>: JPL Spotlight Technology award in May 2024."+
     "<br><strong>Publications and presentations</strong>: 1 abstract accepted at AGU24, 1 oral presentation at AGU24 and 1 paper currently in progress",
     authors: "<strong>G. Bardi</strong>, T. Lu, M. Archer, J. Wang", 
@@ -124,7 +129,13 @@ const PUBS = [
   { 
     id: "rover", 
     title: "Digital twin and physics informed machine learning for rover motion simulation", 
-    summary: "Interoperable digital twins in Omniverse with FEM ground truth to train fast, physically consistent motion predictors for granular terrains and traverse planning.",
+    summary: "I built a model that predicts how a rover moves on loose lunar soil in about 0.2 seconds, by combining the laws of mechanics with a small neural network.",
+    key: ["~0.2 s", "per prediction, instead of a 90-minute simulation"],
+    brief: [
+      ["The problem", "On the Moon, a rover can slip or sink in loose soil. Full physics simulations can reproduce this, but they are far too slow for real time."],
+      ["What I did", "Little data was available, so we generated our own: simulated drives on different slopes, using Chrono Engine (University of Wisconsin), Omniverse and Fusion 360. I then trained a small neural network with Newton’s second law built into it."],
+      ["The result", "The position error fell from meters to centimeters. In a digital twin, a virtual copy of the rover and its terrain, mission planners could quickly compare routes and anticipate where the rover might slip or sink."],
+    ],
     inst: "NASA JET PROPULSION LABORATORY", 
     subInst: "NASA JPL · Full paper, IAC 2024 · Dr. Thomas Lu",
     icon: "https://picsum.photos/seed/rover/400/300", 
@@ -139,13 +150,18 @@ const PUBS = [
   { 
     id: "lunarfm", 
     title: "Lunar Foundation Model", 
-    summary: "Team project to unify GRAIL, LRO/LOLA, MiniRF, Clementine into a queryable foundation model for lunar science and operations.",
+    summary: "Team project: one AI model that learns from several maps of the Moon at once (gravity, topography, minerals, radar) and can then be asked questions about it.",
+    brief: [
+      ["The problem", "Missions such as GRAIL, LRO and Clementine each measured different properties of the Moon. Studied separately, these datasets do not show how the properties relate, for example surface minerals and gravity."],
+      ["What we did", "We trained a visual transformer on all of them together. It learns by filling in hidden parts of the maps, and sums up what it learned in compact numerical descriptions, called embeddings."],
+      ["What it can do", "Users can ask which regions are rich in titanium, or what geology to expect at a given place, and get an answer with supporting maps. The aim is to support scientific discovery and mission planning."],
+    ],
     inst: "FRONTIER DEVELOPMENT LAB (FDL)", 
     subInst: "FDL · NASA & Google partnership · ICLR 2026 Workshop FM4Science · Dr. Raul Ramos",
     icon: "https://picsum.photos/seed/lunar/400/300", 
     body: "LRO",
     desc: "Team project to unify GRAIL, LRO/LOLA, MiniRF, Clementine into a queryable foundation model for lunar science and operations.",
-    extendedDesc: "We used a wide array of lunar datasets from missions like GRAIL (gravity field), LRO/LOLA (topography), Clementine (multispectral imagery), and Mini-RF (radar) to train a  visual transformer to grasp a multimodal understanding of the Moon. Rather than treating each dataset in isolation, the foundation model fuses them, learning the complex interdependencies (e.g. how surface mineral signals correlate with subsurface density or gravity anomalies) to answer complex tasks.<br><br>Through multi masked autoencoder, we obtained condensed informative embeddings that can be used for downstream tasks, similarity search or to augment the vocabulary of an LLM. Users can interact with this model via high-level queries for example, asking which regions have high titanium content or predict geologic features of a given location and receive informed answers with supporting maps. The system thus functions as an AI lunar agent, capturing both measured data and learned predictions about unmeasured properties.<br><br>By providing instant access to integrated lunar information, the Lunar Foundation Model aims at supporting scientific discovery or mission planning. It represents a shift from siloed analysis to a holistic, data-driven approach for planetary science, illustrating how foundation models can accelerate our return to the Moon with better information and confidence.",
+    extendedDesc: "We used a wide array of lunar datasets from missions like GRAIL (gravity field), LRO/LOLA (topography), Clementine (multispectral imagery), and Mini-RF (radar) to train a visual transformer to grasp a multimodal understanding of the Moon. Rather than treating each dataset in isolation, the foundation model fuses them, learning the complex interdependencies (e.g. how surface mineral signals correlate with subsurface density or gravity anomalies) to answer complex tasks.<br><br>Through multi masked autoencoder, we obtained condensed informative embeddings that can be used for downstream tasks, similarity search or to augment the vocabulary of an LLM. Users can interact with this model via high-level queries for example, asking which regions have high titanium content or predict geologic features of a given location and receive informed answers with supporting maps. The system thus functions as an AI lunar agent, capturing both measured data and learned predictions about unmeasured properties.<br><br>By providing instant access to integrated lunar information, the Lunar Foundation Model aims at supporting scientific discovery or mission planning. It represents a shift from siloed analysis to a holistic, data-driven approach for planetary science, illustrating how foundation models can accelerate our return to the Moon with better information and confidence.",
     authors: "J. Gawlikowski, M. Girona-Mata, S. Goski, G. Bardi, A. Calzada-Diaz, S. Kaczmarek, R. Ramos-Pollán", 
     venue: "ICLR 2026 Workshop on Foundation Models for Science (FM4Science)",
     links: [{t: "ICLR 2026 workshop paper (OpenReview)", u: "https://openreview.net/forum?id=qL3urVXklF"},
@@ -156,13 +172,19 @@ const PUBS = [
   { 
     id: "esa", 
     title: "Moon Mineral Classification from VNIR", 
-    summary: "1D convolutional classifier for spectrometer time‑series to support astronaut sampling; improved accuracy and reduced variance vs. a prior CNN baseline. Report is internal/confidential.",
+    summary: "At the European Astronaut Centre, I developed an AI tool that recognizes the minerals in a rock from the light it reflects, to help astronauts choose their samples. The report is confidential.",
+    key: ["~15%", "better accuracy than the best earlier neural network"],
+    brief: [
+      ["The problem", "Astronauts have limited time on the surface and are not professional geologists. Each mineral has its own “fingerprint” in visible and near-infrared light, but the data was incomplete, with very few examples of some minerals."],
+      ["What I did", "I cleaned and rebalanced the data, then improved a first neural network while making it smaller, which matters for onboard computers. I then built a second method, inspired by the analysis of time series: 1D convolutions followed by a ridge classifier."],
+      ["The result", "The second method was about 15% more accurate, and its results varied nearly 90% less when the data was split differently. The goal: scan a rock and know its likely mineral at once, without an analysis on Earth."],
+    ],
     inst: "EUROPEAN SPACE AGENCY - EUROPEAN ASTRONAUT CENTER", 
     subInst: "ESA European Astronaut Centre · Confidential manuscript, 2022 · Dr. Igor Drozdovsky",
     icon: "https://picsum.photos/seed/esa/400/300", 
     body: "Moon",
     desc: "Contributed to the development of the Machine Learning capabilities of a comprehensive tool set developed to be sent to the Moon to help astronauts select relevant lunar rocks to bring back to Earth.The goal of this CNN based model was to predict the mineral composition of lunar rocks and mineral based on their visible and near-infrared (VNIR) spectra. After improving the current CNN, I proposed a new method improving the best CNN accuracy by 15%, and reducing the variance by 90%.",
-    extendedDesc: "At  ESA European Astronaut Centre, I developed an AI-driven tool to assist astronauts in the field. In order to predict the mineral composition of a given rock based on its visible and near-infrared (VNIR) spectra, a first CNN was trained and optimized based on a dataset of VNIR spectra of various minerals, essentially learning to recognize the spectral “fingerprints” of different minerals (like plagioclase, olivine, pyroxene, etc.). This dataset was however quite unbalanced with very few examples for some classes and a lot of NaNs on some spectra.<br><br>The first challenge was, therefore, to develop a sensible preprocessing pipeline to select relevant spectra, clean them, and rebalance the dataset using techniques such as SMOTE. After this data pipeline was validated, I was able to propose improvements to the best CNN, not only increasing its accuracy but also reducing the number of parameters while maintaining similar performance, an important consideration for embedded systems.<br><br>I then built a new pipeline inspired by time series classifications using 1D convolution feature extractions combined with a ridge classifier. This technique improved the accuracy of the best CNN by ~15%  and dramatically reduced the variability in predictions (by nearly 90%) when training and testing the same model but splitting the same dataset in different train/val/test sets..<br><br>The outcome is an instant identification of the likely mineral type as an astronaut scans a rock, without needing Earth-based analysis. This real-time feedback is crucial for surface operations. It lets the crew quickly prioritize interesting samples (for example, spotting a high-titanium basalt worth returning) and avoid wasting limited time on redundant rocks without having them trained as professional geologists. By blending remote sensing techniques with machine learning, the project exemplifies how AI can enhance human exploration, augmenting astronauts’ abilities to conduct science on the Moon.",
+    extendedDesc: "At the ESA European Astronaut Centre, I developed an AI-driven tool to assist astronauts in the field. In order to predict the mineral composition of a given rock based on its visible and near-infrared (VNIR) spectra, a first CNN was trained and optimized based on a dataset of VNIR spectra of various minerals, essentially learning to recognize the spectral “fingerprints” of different minerals (like plagioclase, olivine, pyroxene, etc.). This dataset was however quite unbalanced with very few examples for some classes and a lot of NaNs on some spectra.<br><br>The first challenge was, therefore, to develop a sensible preprocessing pipeline to select relevant spectra, clean them, and rebalance the dataset using techniques such as SMOTE. After this data pipeline was validated, I was able to propose improvements to the best CNN, not only increasing its accuracy but also reducing the number of parameters while maintaining similar performance, an important consideration for embedded systems.<br><br>I then built a new pipeline inspired by time series classifications using 1D convolution feature extractions combined with a ridge classifier. This technique improved the accuracy of the best CNN by ~15% and dramatically reduced the variability in predictions (by nearly 90%) when training and testing the same model but splitting the same dataset in different train/val/test sets.<br><br>The outcome is an instant identification of the likely mineral type as an astronaut scans a rock, without needing Earth-based analysis. This real-time feedback is crucial for surface operations. It lets the crew quickly prioritize interesting samples (for example, spotting a high-titanium basalt worth returning) and avoid wasting limited time on redundant rocks without having to be trained as professional geologists. By blending remote sensing techniques with machine learning, the project exemplifies how AI can enhance human exploration, augmenting astronauts’ abilities to conduct science on the Moon.",
     authors: "<strong>G. Bardi</strong>, I. Drozdovsky",  
     venue: "Confidential manuscript at European Astronaut Centre (ESA), 2022", 
     links: [],
@@ -171,7 +193,13 @@ const PUBS = [
   { 
     id: "isu", 
     title: "From Spacecraft to Habitat: Starship HLS", 
-    summary: "Feasibility study to convert HLS into a long‑term lunar habitat, covering structural, life‑support, human‑factors and ops considerations.",
+    summary: "Team project: the first concept for turning the Starship lunar lander (HLS) into a permanent habitat on the Moon, from its structure to daily life on board.",
+    key: ["~100 t", "spacecraft reused as a Moon base"],
+    brief: [
+      ["The idea", "A lander that has already reached the Moon can become a ready-made building. NASA had reused existing structures before, as with Skylab. We applied the same idea to Starship."],
+      ["What we studied", "How to reinforce and insulate the ship, recycle air and water for months, protect the crew from radiation with water or lunar soil, and arrange a livable space. We also estimated the launches needed and imagined rovers to do the conversion."],
+      ["The conclusion", "Our analysis found the concept technically feasible. Reusing the lander could save cost and time in humanity’s return to the Moon."],
+    ],
     inst: "INTERNATIONAL SPACE UNIVERSITY (ISU)", 
     subInst: "ISU · Team project report & paper, IAC 2021 · 18,700+ reads on ResearchGate",
     icon: "https://media.giphy.com/media/l0HlQXlQ3nHyLMvte/giphy.gif", 
@@ -188,13 +216,18 @@ const PUBS = [
   { 
     id: "hwo", 
     title: "Habitable Worlds Observatory: AI/ML", 
-    summary: "As part of the HWO AI working group, I contributed to the design of ML tools across two tracks: (1) enhancing mission design & operations and (2) models and tools for processing/analysis of observational data.",
+    summary: "As a member of the AI working group for the Habitable Worlds Observatory, I studied how machine learning could help run this future NASA telescope and analyze its data.",
+    brief: [
+      ["The goal", "The Habitable Worlds Observatory is NASA’s next flagship exoplanet mission. It aims to take direct images of Earth-sized planets in the habitable zone, and to look for possible signs of life."],
+      ["What I worked on", "For operations: how AI could schedule observations and calibrations on its own, to make the most of telescope time. For data analysis: how it could separate a planet’s light from the overwhelming light of its star, and spot clues in its atmosphere."],
+      ["The outcome", "We contributed to a community white paper on how AI can assist the mission. The work was also presented as a poster at AGU 2024."],
+    ],
     inst: "NASA JET PROPULSION LABORATORY", 
     subInst: "NASA JPL · Poster, AGU 2024 · Dr. Thomas Lu",
     icon: "https://picsum.photos/seed/hwo/400/300", 
     body: "HWO",  // Linked to HWO satellite
     desc: "Contributing to NASA’s next flagship exoplanet mission, the Habitable Worlds Observatory, through participation in the AI and ML working group for mission operations, and data analysis. This work explores how intelligent algorithms can optimize many capabilities of the HWO including observation schedules, automate telescope operations, and enhance analysis of faint exoplanet signals, addressing the grand challenge of detecting biosignatures on distant Earth-like planets.",
-    extendedDesc: "As part of HWO development, early stage working groups have been constituted including on AI. As part of several AI working groups, I contributed to investigating machine learning strategies to support different capabilities of this future flagship telescope.<br><br>On the mission operations side, we thought of how  AI could improve planners to autonomously schedule observations and calibrations, making real-time decisions to maximize the telescope’s productivity.<br><br>For data analysis, we analyzed the possibility of having  ML models to sift through vast astronomical datasets and identify spectral or imaging clues indicative of exoplanets and potential biosignatures. The context is analogous to what the James Webb Space Telescope achieved, but HWO aims even further: directly imaging Earth-sized exoplanets in the habitable zone, which pushes the limits of sensitivity and data volume. AI tools will help isolate exoplanet light from overwhelming starlight, using advanced signal processing and anomaly detection to spot atmospheric biomarkers.<br><br>We also contributed to a community white paper outlining how AI can assist in HWO’s mission architecture and science workflows. By embedding AI into this flagship’s design from the start, the project exemplifies how autonomous systems and human scientists can collaborate to accelerate discovery. The HWO AI/ML effort is thus paving the way for more efficient, insightful exoplanet exploration, potentially transforming how we search for life beyond our solar system.",
+    extendedDesc: "As part of HWO development, early stage working groups have been constituted including on AI. As part of several AI working groups, I contributed to investigating machine learning strategies to support different capabilities of this future flagship telescope.<br><br>On the mission operations side, we thought of how AI could improve planners to autonomously schedule observations and calibrations, making real-time decisions to maximize the telescope’s productivity.<br><br>For data analysis, we analyzed the possibility of having ML models to sift through vast astronomical datasets and identify spectral or imaging clues indicative of exoplanets and potential biosignatures. The context is analogous to what the James Webb Space Telescope achieved, but HWO aims even further: directly imaging Earth-sized exoplanets in the habitable zone, which pushes the limits of sensitivity and data volume. AI tools will help isolate exoplanet light from overwhelming starlight, using advanced signal processing and anomaly detection to spot atmospheric biomarkers.<br><br>We also contributed to a community white paper outlining how AI can assist in HWO’s mission architecture and science workflows. By embedding AI into this flagship’s design from the start, the project exemplifies how autonomous systems and human scientists can collaborate to accelerate discovery. The HWO AI/ML effort is thus paving the way for more efficient, insightful exoplanet exploration, potentially transforming how we search for life beyond our solar system.",
     authors: "V. Da Poian, U. Rebbapragada, <strong>G. Bardi</strong>, et al.", 
     venue: "AGU 2024", 
     links: [{t: "AGU 2024 poster", u: "https://ntrs.nasa.gov/citations/20240015591"}],
@@ -203,13 +236,18 @@ const PUBS = [
   { 
     id: "megsai", 
     title: "MEGS‑AI: EUV from AIA", 
-    summary: "Team project to learn EUV spectral irradiance proxies from SDO/AIA images when direct spectrograph coverage is unavailable.",
+    summary: "Team project: an AI model that estimates the Sun’s extreme ultraviolet (EUV) light from images alone, for the times when no instrument measures it directly.",
+    brief: [
+      ["The problem", "EUV light is a key input for predicting satellite drag, changes in the Earth’s ionosphere and radiation doses for astronauts. But it is not measured directly at all times."],
+      ["What we did", "We trained neural networks, including a type called KAN, on past data where both solar images and EUV measurements existed. The model takes images from the Solar Dynamics Observatory and gives an estimated spectrum."],
+      ["What it makes possible", "The model acts as a virtual sensor that can fill the gaps during an outage. Combined with our SuNeRF project, it can also estimate the sunlight reaching Mars, to be checked against measurements from the MAVEN probe."],
+    ],
     inst: "FRONTIER DEVELOPMENT LAB (FDL)",  
     subInst: "FDL · Oral presentation, AGU 2024 · Dr. Andrés Muñoz, Dr. R Jarolim, Dr. B Tremblay",
     icon: "https://picsum.photos/seed/megsai/400/300", 
     body: "Mars",  // Linked to Mars
     desc: "Contributed to a deep learning model (“MEGS-AI”) that estimates the Sun’s full extreme ultraviolet (EUV) spectral irradiance using only images from the Solar Dynamics Observatory’s AIA camera. MEGS-AI bridges gaps when direct EUV spectrometers are offline or unavailable by reconstructing hidden spectral data from imaging. This capability helps provide continuous monitoring of solar irradiance  critical to space weather understanding and preserving assets in space.",
-    extendedDesc: "This project addressed a key space weather challenge: improving the predictions of solar EUV flux in wavelength bands that aren’t directly measured at all times. By adapting the datasets and testing new architectures, we trained new neural networks, such as KANs (Kolmogorov-Arnold Networks), on historical data where both imaging and spectral readings were available, learning the complex mapping from 2D solar images to full spectral irradiance curves.<br><br>The model ingests multi-band ultraviolet images from SDO/AIA (Atmospheric Imaging Assembly) instruments and outputs an estimated spectrum (e.g. data the EUV sensors like SDO/EVE would provide). By capturing correlations between the sun’s visible coronal structures and its emitted spectrum, our approach can fill in missing data during instrument outages or when only imagers are active.<br><br>MEGS-AI (Machine-learning EUV Global Spectrum from AIA) employs deep learning architectures to achieve high accuracy, and it continues to improve as more labeled data (image-spectrum pairs) are accumulated. Using previous project SuNeRF to provide estimations of images of the Sun seen from the surface of Mars, MEGS-AI can then provide predictions of the full irradiance spectrum that can be validated against measurements performed by MAVEN (Mars Atmosphere and Volatile EvolutioN) probe.<br><br>This work can  offer a real-time proxy for solar irradiance, which is a key input for models of Earth’s ionosphere, satellite drag calculations, and radiation dose forecasting for astronauts. In essence, this project aims at  demonstrating how AI can act as a virtual sensor in space science, augmenting physical instruments and ensuring robustness in crucial space weather data streams.",
+    extendedDesc: "This project addressed a key space weather challenge: improving the predictions of solar EUV flux in wavelength bands that aren’t directly measured at all times. By adapting the datasets and testing new architectures, we trained new neural networks, such as KANs (Kolmogorov-Arnold Networks), on historical data where both imaging and spectral readings were available, learning the complex mapping from 2D solar images to full spectral irradiance curves.<br><br>The model ingests multi-band ultraviolet images from SDO/AIA (Atmospheric Imaging Assembly) instruments and outputs an estimated spectrum (e.g. data the EUV sensors like SDO/EVE would provide). By capturing correlations between the sun’s visible coronal structures and its emitted spectrum, our approach can fill in missing data during instrument outages or when only imagers are active.<br><br>MEGS-AI (Machine-learning EUV Global Spectrum from AIA) employs deep learning architectures to achieve high accuracy, and it continues to improve as more labeled data (image-spectrum pairs) are accumulated. Using previous project SuNeRF to provide estimations of images of the Sun seen from the surface of Mars, MEGS-AI can then provide predictions of the full irradiance spectrum that can be validated against measurements performed by MAVEN (Mars Atmosphere and Volatile EvolutioN) probe.<br><br>This work can offer a real-time proxy for solar irradiance, which is a key input for models of Earth’s ionosphere, satellite drag calculations, and radiation dose forecasting for astronauts. In essence, this project aims at demonstrating how AI can act as a virtual sensor in space science, augmenting physical instruments and ensuring robustness in crucial space weather data streams.",
     authors: "<strong>G. Bardi</strong>, B. Isola, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
@@ -218,13 +256,18 @@ const PUBS = [
   { 
     id: "sunerfs", 
     title: "SuNeRFs: 4D Solar Corona", 
-    summary: "Team effort to reconstruct time‑varying 3D density and temperature of the corona using a NeRF‑style approach.",
+    summary: "Team project: a model that rebuilds the Sun’s outer atmosphere, the corona, in 3D and over time, from images taken by several spacecraft.",
+    brief: [
+      ["The problem", "Spacecraft see the Sun from only a few positions. Scientists have no image of the corona from other angles, or at times when nothing was observing it."],
+      ["What we did", "We started from SuNeRF, an existing 3D model of the Sun based on NeRF, a technique that turns photos into 3D scenes. We added more physics, so that it predicts temperature and density as well as the emission and absorption of light."],
+      ["What it makes possible", "The corona can be displayed from any angle, including views never observed. In time, this can improve our knowledge of the Sun and of coronal mass ejections, eruptions that can affect satellites and power grids."],
+    ],
     inst: "FRONTIER DEVELOPMENT LAB (FDL)",  
     subInst: "FDL · Interactive presentation, AGU 2024 · Dr. Andrés Muñoz, Dr. R Jarolim, Dr. B Tremblay",
     icon: "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif", 
     body: "Sun",  // Linked to Sun
     desc: "Contributed to the development of Neural Radiance Field (NeRF) techniques to reconstruct a time-varying 3D model of the Sun’s corona from multi-viewpoint imagery. This deep learning approach captures the evolving density and temperature structure of the solar corona, enabling new scientific approximations  of solar characteristics. By creating a dynamic, volumetric map of the Sun’s atmosphere, the project provides researchers with unprecedented insight into the drivers of space weather.",
-    extendedDesc: "In this interdisciplinary heliophysics project (part of NASA’s FDL AI accelerator), we built on top of the existing first 3D model of the sun (SuNeRF) leveraging NeRF technique typically  used for photorealistic scene reconstruction. This model  combines images from multiple spacecrafts (e.g. SDO/AIA and STEREO) to feed a neural network that learns a volumetric representation of the solar corona.<br><br>The resulting “SuNeRF” model is a four-dimensional dataset (3D space + time) that shows values of emission and absorption in the sun . Technically, the neural network encodes the physics of light transport through glowing plasma, allowing it to infer hidden structures between observed viewpoints. The reconstructed output can be rendered from any angle, providing scientists estimations of visualizations not observed at a given time or never observed before.<br><br>We contributed to improve this model by adding more physics into the model to predict not only emission and absorption but temperature and density as more useful insights for scientists. This original application of NeRF to solar physics opens the door for AI-driven models in space science ultimately improving our knowledge of the sun and coronal mass ejections that can affect satellites and power grids.",
+    extendedDesc: "In this interdisciplinary heliophysics project (part of NASA’s FDL AI accelerator), we built on top of the existing first 3D model of the sun (SuNeRF) leveraging NeRF technique typically used for photorealistic scene reconstruction. This model combines images from multiple spacecraft (e.g. SDO/AIA and STEREO) to feed a neural network that learns a volumetric representation of the solar corona.<br><br>The resulting “SuNeRF” model is a four-dimensional dataset (3D space + time) that shows values of emission and absorption in the sun. Technically, the neural network encodes the physics of light transport through glowing plasma, allowing it to infer hidden structures between observed viewpoints. The reconstructed output can be rendered from any angle, providing scientists estimations of visualizations not observed at a given time or never observed before.<br><br>We contributed to improve this model by adding more physics into the model to predict not only emission and absorption but temperature and density as more useful insights for scientists. This original application of NeRF to solar physics opens the door for AI-driven models in space science ultimately improving our knowledge of the sun and coronal mass ejections that can affect satellites and power grids.",
     authors: "B. Isola, <strong>G. Bardi</strong>, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
     links: [{t: "FDL website", u: "https://fdl.ai/"}],
@@ -518,12 +561,15 @@ function showDetail(item) {
   document.getElementById('detailLead').innerHTML = lead;
   // <br><br> in the data marks a paragraph; an 'about' text is one paragraph.
   const full = (item.extendedDesc || (item.summary ? item.desc : '') || '')
-    .split('<br><br>').filter(t => t.trim()).map(t => `<p>${t}</p>`).join('');
-  // With a short version (`brief`), the full text waits one click below it.
-  detailDesc.innerHTML = !item.brief ? full
+    .split('<br><br>').filter(t => t.trim()).map(t => `<p>${t}</p>`);
+  // With a short version (`brief`), the full text waits one click below it;
+  // press images stay in view.
+  const press = full.filter(p => p.includes('press-row')).map(p => p.replace('<p>', '<p class="in-press">')).join('');
+  detailDesc.innerHTML = !item.brief ? full.join('')
     : (item.key ? `<div class="key-figure"><strong>${item.key[0]}</strong> ${item.key[1]}</div>` : '')
       + item.brief.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('')
-      + `<details class="full-text"><summary>Read the full text</summary>${full}</details>`;
+      + press
+      + `<details class="full-text"><summary>Read the full text</summary>${full.filter(p => !p.includes('press-row')).join('')}</details>`;
   document.getElementById('detailFacts').innerHTML = factsFor(item)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   
@@ -2909,6 +2955,7 @@ const KEY_TO_DIR = { ArrowUp: 'forward', ArrowDown: 'backward', ArrowLeft: 'left
 document.addEventListener('keydown', e => {
   if (!moonSurfaceActive || !moonViper) return;
   if (e.key === ' ') {
+    if (e.target.closest('summary')) return; // opens the full text of a project
     e.preventDefault(); // prevent page scroll
     roverBoost = true;
     return;

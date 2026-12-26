@@ -566,6 +566,33 @@ async function shortText(browser, opts) {
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
   await p.evaluate(() => { hideDetail(); openProjectById('mit'); });
   assert.ok(!(await look()).open, 'folded again when reopened');
+  // Every project: same format, nothing lost from the full text, honest links.
+  const all = await p.evaluate(() => PUBS.filter(x => x.id !== 'about').map(x => {
+    showDetail(x);
+    const q = c => [...document.getElementById('detailDesc').querySelectorAll(c)];
+    const flat = t => t.replace(/\s+/g, '');
+    const box = document.createElement('div'); box.innerHTML = x.extendedDesc;
+    const press = q('.press-row')[0];
+    return { id: x.id, heads: q('h4').length,
+      words: q(':scope > h4 + p').reduce((n, e) => n + e.textContent.trim().split(/\s+/).length, 0),
+      lead: document.getElementById('detailLead').textContent.split(/\s+/).length,
+      lost: flat(box.textContent).length - q(':scope > details p, :scope > .in-press').reduce((n, e) => n + flat(e.textContent).length, 0),
+      pressHidden: !!press && !!press.closest('details'),
+      vague: x.links.filter(l => /^https:\/\/(www\.nasa\.gov|fdl\.ai)\/$/.test(l.u) && !/website/i.test(linkLabel(l))).length,
+      wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
+  }));
+  assert.strictEqual(all.length, 9);
+  assert.deepStrictEqual(all.filter(x => x.vague), [], 'a link says where it goes');
+  assert.deepStrictEqual(all.filter(x => x.heads < 3 || x.words <= 40 || x.words > 130 || x.lead > 45 || x.lost || x.pressHidden || x.wide > 1), [], 'short text on every project');
+  // Space drives VIPER on the Moon, except on the fold's own button.
+  assert.deepStrictEqual(await p.evaluate(() => {
+    const was = [moonSurfaceActive, moonViper, roverBoost];
+    const taken = el => { const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    moonSurfaceActive = true; moonViper = moonViper || {};
+    const r = [taken(document.querySelector('#detailDesc summary') || document.body), taken(document.body)];
+    [moonSurfaceActive, moonViper, roverBoost] = was;
+    return r;
+  }), [false, true], 'Space on the fold, then on the Moon');
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
