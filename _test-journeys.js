@@ -533,6 +533,43 @@ async function dayAndNight(browser, opts) {
   await p.context().close();
 }
 
+// a project text opens short, with the full text one click below
+async function shortText(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.evaluate(() => openProjectById('mit'));
+  await detailOpen(p);
+  const look = () => p.evaluate(() => {
+    const d = document.querySelector('#detailDesc details.full-text');
+    return { heads: [...document.querySelectorAll('#detailDesc h4')].filter(e => e.offsetHeight).length,
+      words: [...document.querySelectorAll('#detailDesc > p')].reduce((n, e) => n + e.textContent.trim().split(/\s+/).length, 0),
+      fold: !!d, open: !!d && d.open, full: d ? d.querySelectorAll('p').length : 0,
+      wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
+  });
+  const s = await look();
+  assert.ok(s.heads >= 3, `titled parts: ${JSON.stringify(s)}`);
+  assert.ok(s.words > 40 && s.words <= 130, `short text: ${s.words} words`);
+  assert.ok(s.fold && !s.open && s.full >= 4, `full text kept, folded: ${JSON.stringify(s)}`);
+  assert.ok(s.wide <= 1, 'nothing wider than the sheet');
+  for (const key of ['Enter', 'Space']) {
+    await p.focus('#detailDesc summary');
+    await p.keyboard.press(key);
+    assert.ok((await look()).open, `${key} opens the full text`);
+    await p.keyboard.press(key);
+    assert.ok(!(await look()).open, `${key} closes it`);
+  }
+  await p.click('#detailDesc summary');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by day');
+  await p.click('.read-mode');
+  await p.waitForTimeout(400);
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
+  await p.evaluate(() => { hideDetail(); openProjectById('mit'); });
+  assert.ok(!(await look()).open, 'folded again when reopened');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 async function projectsFirst(browser) {
   const panel = p => p.evaluate(() => document.querySelector('.right').getBoundingClientRect().width / innerWidth);
   // then the width animation itself: a busy machine can stretch it past 700 ms
@@ -817,6 +854,8 @@ async function rockGame(browser, opts) {
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
+    'short text': () => shortText(browser, { viewport: { width: 1440, height: 900 } }),
+    'short text, phone': () => shortText(browser, devices['iPhone 13']),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),
     'shared project links': () => deepLinks(browser, IDS),
   };

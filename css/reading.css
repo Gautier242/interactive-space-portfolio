@@ -89,6 +89,15 @@ html:not(.mobile-device) .pub-desc {
 .detail-main .detail-desc strong { color: var(--r-strong); font-weight: 600; }
 .detail-main .detail-subsection h4 { color: var(--r-strong); }
 .detail-main .detail-desc p { margin: 0 0 1.1em; }
+/* the short version: one figure, titled parts, the full text folded below */
+.key-figure { margin: 0 0 1.2em; color: var(--r-strong); }
+.key-figure strong { display: block; font-size: 2.6em; line-height: 1.1; letter-spacing: -.02em; }
+.detail-main .detail-desc h4 { margin: 0 0 .3em; font-size: 1.12em; color: var(--r-strong); }
+.full-text > summary {
+  width: fit-content; margin: 0 0 1.1em; padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--r-accent); border-radius: 999px; color: var(--r-accent); font-weight: 600;
+}
+.full-text > summary:hover { background: var(--r-hover); }
 
 .mobile-device .detail-content { padding: 14px 12px 22px; }
 

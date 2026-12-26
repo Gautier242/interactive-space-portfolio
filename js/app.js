@@ -82,7 +82,13 @@ const PUBS = [
   { 
     id: "mit", 
     title: "Signal processing and clustering with ML for smart fiber data from the ISS", 
-    summary: "At MIT Responsive Environments (Dr. Joseph Paradiso), I developed AI architectures to correlate entangled signals captured by embedded smart fibers designed for the ISS, focusing on robust multi‑modal sensing, alignment, and interpretable inference under resource constraints.",
+    summary: "At the MIT Media Lab, I built a pipeline that sorts the signals of smart fibers flown on the International Space Station, to find those most likely caused by real micrometeorite impacts.",
+    key: ["100,000+", "signals recorded in orbit"],
+    brief: [
+      ["The problem", "Fibers that turn a shock into an electrical signal are woven into an outer insulation layer, to detect micrometeorites hitting the Station. The instrument, designed by Dr. Juliana Cherston during a PhD thesis, recorded far more signals than anyone could check by hand."],
+      ["What I did", "I cleaned the data, then combined signal processing with unsupervised machine learning, which groups similar signals without being given the answer. The pipeline clusters the signals automatically and picks out those most likely to be genuine impacts."],
+      ["How it was checked", "In laboratory tests, particles of known size, speed and angle hit the fibers (LIPIT at MIT, Van de Graaff accelerator at LASP). Their signatures show what a real impact looks like, and are the reference for judging the clusters found in the orbital data."],
+    ],
     inst: "MASSACHUSETTS INSTITUTE OF TECHNOLOGY", 
     subInst: "Media Lab · Responsive Environments · 2025 · Dr. Joseph Paradiso",
     icon: "https://picsum.photos/seed/mit/400/300", 
@@ -91,7 +97,7 @@ const PUBS = [
     "<br><br>Paper under review",
     extendedDesc: "This work focused on developing a data cleansing, signal processing, and machine learning pipeline to analyze and automatically cluster the large dataset collected by a novel instrument deployed on the International Space Station (ISS).<br><br>The instrument was designed and developed during Dr. Juliana Cherston’s PhD thesis [1] and consists of custom-made piezoelectric fibers woven into the spacecraft’s outer insulation layer. These fibers aim to detect micrometeorite impacts on the ISS exterior, eventually providing a pathway toward real-time structural health monitoring in orbit.<br><br>During its deployment the system recorded more than 100,000 signal triggers, which by far exceeded what could be analyzed manually. Based on my first analysis I developed a pipeline combining signal processing and unsupervised machine learning techniques to automatically cluster and classify these signals, identifying those most likely corresponding to genuine micrometeorite impacts.<br><br>For this likely-cause identification ground-truth data for genuine micrometeorite impacts were established through controlled high-velocity impact testing using terrestrial facilities such as the Laser-Induced Particle Impact Test (LIPIT) at MIT and the Van de Graaff accelerator at LASP. These experiments generated calibrated piezoelectric response signals corresponding to known particle sizes, velocities, and impact angles. The resulting signatures on all fibers were used to define the expected response characteristics of true impacts, providing a physical basis for validating and interpreting the machine learning clustering results from ISS data."+
     "<br><br><a href='https://dspace.mit.edu/handle/1721.1/152029?show=full' target='_blank'>Additional literature</a>: J. Cherston; The Well-Dressed Spacecraft: Textiles for Cosmic Dust Metrology, (September 2022).",
-    links: [{t: "Lab page", u: "https://www.media.mit.edu/groups/responsive-environments/overview/"}],
+    links: [{t: "Lab page", u: "https://www.media.mit.edu/groups/responsive-environments/overview/"}, { t: "PhD thesis behind the instrument", u: "https://dspace.mit.edu/handle/1721.1/152029?show=full" }],
     img: "images/mit-iss-1000.webp"
   },
   { 
@@ -511,8 +517,13 @@ function showDetail(item) {
   const lead = item.summary || item.desc || '';
   document.getElementById('detailLead').innerHTML = lead;
   // <br><br> in the data marks a paragraph; an 'about' text is one paragraph.
-  detailDesc.innerHTML = (item.extendedDesc || (item.summary ? item.desc : '') || '')
+  const full = (item.extendedDesc || (item.summary ? item.desc : '') || '')
     .split('<br><br>').filter(t => t.trim()).map(t => `<p>${t}</p>`).join('');
+  // With a short version (`brief`), the full text waits one click below it.
+  detailDesc.innerHTML = !item.brief ? full
+    : (item.key ? `<div class="key-figure"><strong>${item.key[0]}</strong> ${item.key[1]}</div>` : '')
+      + item.brief.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('')
+      + `<details class="full-text"><summary>Read the full text</summary>${full}</details>`;
   document.getElementById('detailFacts').innerHTML = factsFor(item)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   
