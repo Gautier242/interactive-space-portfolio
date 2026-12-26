@@ -533,39 +533,95 @@ async function dayAndNight(browser, opts) {
   await p.context().close();
 }
 
-// a project text opens short, with the full text one click below
+// On the Moon, one click opens the project of LRO, and of the rover, which also
+// starts the drive.
+async function moonClicks(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.waitForFunction(() => !!moonViper, null, { timeout: 15000 });
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForTimeout(2500);
+  // LRO is a few pixels wide and moving: a near click is enough
+  await p.evaluate(() => { animationSpeed = 0; moonLROAngle = 5.6; });   // held still, clear of the panel
+  await p.waitForTimeout(300);
+  const near = await p.evaluate(() => {
+    const r = document.getElementById('moonSurface').getBoundingClientRect(), v = moonLRO.getWorldPosition(new THREE.Vector3()).project(moonCamera);
+    return [r.left + (v.x + 1) / 2 * r.width + 20, r.top + (1 - v.y) / 2 * r.height + 15];
+  });
+  await p.mouse.click(...near);
+  await detailOpen(p);
+  assert.strictEqual(await title(p), await p.evaluate(() => PUBS.find(x => x.id === 'lunarfm').title));
+  // LRO is shown close up, in space: back to the Moon for the rover
+  await p.evaluate(() => hideDetail());
+  await p.waitForSelector('#detailView.active', { state: 'detached' });
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForTimeout(1500);
+  const at = await p.evaluate(() => {
+    const r = document.getElementById('moonSurface').getBoundingClientRect(), ray = new THREE.Raycaster();
+    const c = new THREE.Box3().setFromObject(moonViper).getCenter(new THREE.Vector3()).project(moonCamera);
+    for (let d = 0; d < 60; d += 3) for (let a = 0; a < 6.3; a += .5) {
+      const x = (c.x + 1) / 2 * r.width + d * Math.cos(a), y = (1 - c.y) / 2 * r.height + d * Math.sin(a);
+      ray.setFromCamera(new THREE.Vector2(x / r.width * 2 - 1, 1 - y / r.height * 2), moonCamera);
+      if (ray.intersectObject(moonViper, true).length) return [r.left + x, r.top + y];
+    }
+  });
+  await p.mouse.click(...at);
+  await detailOpen(p);
+  assert.strictEqual(await title(p), await p.evaluate(() => PUBS.find(x => x.id === 'rover').title));
+  assert.ok(await p.evaluate(() => roverPOVMode && document.querySelector('.full-text').offsetHeight > 0), 'driving, with the text beside');
+  const p0 = await p.evaluate(() => moonViper.position.toArray());
+  await p.keyboard.down('ArrowUp');
+  await p.waitForFunction(a => Math.hypot(moonViper.position.x - a[0], moonViper.position.z - a[2]) > 0.5, p0, { timeout: 15000 });
+  await p.keyboard.up('ArrowUp');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
+// a project opens on its short text, and its detailed text is never folded away
 async function shortText(browser, opts) {
   const p = await open(browser, opts);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  await p.evaluate(() => openProjectById('mit'));
-  await detailOpen(p);
   const look = () => p.evaluate(() => {
-    const d = document.querySelector('#detailDesc details.full-text');
-    return { heads: [...document.querySelectorAll('#detailDesc h4')].filter(e => e.offsetHeight).length,
-      words: [...document.querySelectorAll('#detailDesc > p')].reduce((n, e) => n + e.textContent.trim().split(/\s+/).length, 0),
-      fold: !!d, open: !!d && d.open, full: d ? d.querySelectorAll('p').length : 0,
-      wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
+    const d = document.querySelector('#detailDesc .full-text'), b = document.getElementById('toFull');
+    const box = document.querySelector('.detail-view').getBoundingClientRect();
+    const inView = e => { if (!e) return false; const r = e.getBoundingClientRect();
+      return r.height > 0 && r.top >= Math.max(0, box.top) && r.bottom <= Math.min(innerHeight, box.bottom); };
+    return { shown: !!d && d.offsetHeight > 100, heading: inView(d && d.querySelector('h4')), button: inView(b) };
   });
-  const s = await look();
-  assert.ok(s.heads >= 3, `titled parts: ${JSON.stringify(s)}`);
-  assert.ok(s.words > 40 && s.words <= 130, `short text: ${s.words} words`);
-  assert.ok(s.fold && !s.open && s.full >= 4, `full text kept, folded: ${JSON.stringify(s)}`);
-  assert.ok(s.wide <= 1, 'nothing wider than the sheet');
-  for (const key of ['Enter', 'Space']) {
-    await p.focus('#detailDesc summary');
-    await p.keyboard.press(key);
-    assert.ok((await look()).open, `${key} opens the full text`);
-    await p.keyboard.press(key);
-    assert.ok(!(await look()).open, `${key} closes it`);
+  // From the list: the title, the picture and the summary all lead to it.
+  for (const part of ['.pub-title', '.pub-image', '.pub-desc']) {
+    const el = p.locator('.pub-card[data-id="swot"] ' + part);
+    if (!await el.isVisible()) continue;   // the phone list leaves the summary out
+    await el.click();
+    await detailOpen(p);
+    assert.ok((await look()).shown, `detailed text shown from ${part}`);
+    await p.evaluate(() => hideDetail());
   }
-  await p.click('#detailDesc summary');
+  // In every project: a button in the first view, and the title, the summary
+  // and the figure, all go to the detailed text; the next project starts on top.
+  for (const id of IDS) {
+    await p.evaluate(i => openProjectById(i), id);
+    await p.waitForTimeout(900);
+    const s = await look();
+    assert.ok(s.shown && s.button && !s.heading, `${id} opens on top, button in view: ${JSON.stringify(s)}`);
+    for (const way of id === 'swot' ? ['#toFull', '#detailTitle', '#detailLead', '#detailImg'] : ['#toFull']) {
+      await p.evaluate(i => openProjectById(i), id);
+      await p.click(way);
+      await p.waitForTimeout(900);
+      assert.ok((await look()).heading, `${id}: ${way} goes to the detailed text`);
+    }
+  }
+  assert.strictEqual(p.context().pages().length, 1, 'the figure opens no new tab');
+  assert.ok(await p.evaluate(() => document.getElementById('figFull').getBoundingClientRect().top >= document.getElementById('detailImg').getBoundingClientRect().bottom), 'its link sits under the figure');
+  assert.match(await p.evaluate(() => document.getElementById('figFull').href), /\.webp$/, 'the full size figure keeps its link');
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by day');
   await p.click('.read-mode');
   await p.waitForTimeout(400);
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
-  await p.evaluate(() => { hideDetail(); openProjectById('mit'); });
-  assert.ok(!(await look()).open, 'folded again when reopened');
+  await p.evaluate(() => showAbout());
+  assert.ok(!await p.isVisible('#toFull'), 'no button without a detailed text');
   // Every project: same format, nothing lost from the full text, honest links.
   const all = await p.evaluate(() => PUBS.filter(x => x.id !== 'about').map(x => {
     showDetail(x);
@@ -573,26 +629,26 @@ async function shortText(browser, opts) {
     const flat = t => t.replace(/\s+/g, '');
     const box = document.createElement('div'); box.innerHTML = x.extendedDesc;
     const press = q('.press-row')[0];
-    return { id: x.id, heads: q('h4').length,
+    return { id: x.id, heads: q(':scope > h4').length,
       words: q(':scope > h4 + p').reduce((n, e) => n + e.textContent.trim().split(/\s+/).length, 0),
       lead: document.getElementById('detailLead').textContent.split(/\s+/).length,
-      lost: flat(box.textContent).length - q(':scope > details p, :scope > .in-press').reduce((n, e) => n + flat(e.textContent).length, 0),
-      pressHidden: !!press && !!press.closest('details'),
+      lost: flat(box.textContent).length - q(':scope > .full-text p, :scope > .in-press').reduce((n, e) => n + flat(e.textContent).length, 0),
+      pressHidden: !!press && !!press.closest('.full-text'),
       vague: x.links.filter(l => /^https:\/\/(www\.nasa\.gov|fdl\.ai)\/$/.test(l.u) && !/website/i.test(linkLabel(l))).length,
       wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
   }));
   assert.strictEqual(all.length, 9);
   assert.deepStrictEqual(all.filter(x => x.vague), [], 'a link says where it goes');
   assert.deepStrictEqual(all.filter(x => x.heads < 3 || x.words <= 40 || x.words > 130 || x.lead > 45 || x.lost || x.pressHidden || x.wide > 1), [], 'short text on every project');
-  // Space drives VIPER on the Moon, except on the fold's own button.
+  // Space drives VIPER on the Moon, except on the button to the detailed text.
   assert.deepStrictEqual(await p.evaluate(() => {
     const was = [moonSurfaceActive, moonViper, roverBoost];
     const taken = el => { const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
     moonSurfaceActive = true; moonViper = moonViper || {};
-    const r = [taken(document.querySelector('#detailDesc summary') || document.body), taken(document.body)];
+    const r = [taken(document.getElementById('toFull') || document.body), taken(document.body)];
     [moonSurfaceActive, moonViper, roverBoost] = was;
     return r;
-  }), [false, true], 'Space on the fold, then on the Moon');
+  }), [false, true], 'Space on the button, then on the Moon');
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
@@ -881,6 +937,7 @@ async function rockGame(browser, opts) {
     'movable bar': () => movableBar(browser),
     'projects first': () => projectsFirst(browser),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),
+    'clicks on the Moon': () => moonClicks(browser, { viewport: { width: 1440, height: 900 } }),
     'short text': () => shortText(browser, { viewport: { width: 1440, height: 900 } }),
     'short text, phone': () => shortText(browser, devices['iPhone 13']),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),

@@ -1,24 +1,21 @@
-/* FIGURE — the figure of a project could not be opened or saved, although it
- * is the whole point of a publication card. Clicking it opens the largest
- * file we ship in a new tab, where every browser's own "save image" works:
- * no lightbox to build or maintain.
+/* FIGURE — the way to the detailed text of a project. The button on top, the
+ * title, the summary and the figure all lead there; the link under the figure
+ * opens the largest file we ship, where the browser's own "save image" works.
  */
 (function () {
-  var img = document.getElementById('detailImg');
-  if (!img) return;
+  const sheet = document.getElementById('detailView');
 
-  // srcset picks a variant to fit the panel; the -1000 file is the largest
-  // we ship, so ask for that one explicitly rather than whatever was chosen.
-  function fullSrc() {
-    var s = img.currentSrc || img.src || '';
-    return s.replace(/-(?:400|640)\.webp$/, '-1000.webp');
+  function goToFullText() {
+    const text = sheet.querySelector('.full-text');
+    if (!text) return;
+    const top = sheet.querySelector('.detail-header').getBoundingClientRect().bottom + 12;
+    text.focus({ preventScroll: true });
+    sheet.scrollBy({ top: text.getBoundingClientRect().top - top,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
-  img.style.cursor = 'zoom-in';
-  img.setAttribute('title', 'Open the figure full size');
-  img.addEventListener('click', function (e) {
-    e.stopPropagation();
-    var u = fullSrc();
-    if (u) window.open(u, '_blank', 'noopener');
-  });
 
+  sheet.addEventListener('click', e => {
+    if (e.target.closest('a') || String(getSelection())) return;   // a link, or text being selected
+    if (e.target.closest('#toFull, #detailTitle, #detailLead, #detailImg')) goToFullText();
+  });
 })();

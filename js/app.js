@@ -562,14 +562,16 @@ function showDetail(item) {
   // <br><br> in the data marks a paragraph; an 'about' text is one paragraph.
   const full = (item.extendedDesc || (item.summary ? item.desc : '') || '')
     .split('<br><br>').filter(t => t.trim()).map(t => `<p>${t}</p>`);
-  // With a short version (`brief`), the full text waits one click below it;
-  // press images stay in view.
+  // With a short version (`brief`), the detailed text follows it, never folded:
+  // the button on top, the title, the summary and the figure all lead there.
   const press = full.filter(p => p.includes('press-row')).map(p => p.replace('<p>', '<p class="in-press">')).join('');
   detailDesc.innerHTML = !item.brief ? full.join('')
     : (item.key ? `<div class="key-figure"><strong>${item.key[0]}</strong> ${item.key[1]}</div>` : '')
       + item.brief.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('')
       + press
-      + `<details class="full-text"><summary>Read the full text</summary>${full.filter(p => !p.includes('press-row')).join('')}</details>`;
+      + `<section class="full-text" tabindex="-1"><h4>Detailed description</h4>${full.filter(p => !p.includes('press-row')).join('')}</section>`;
+  document.getElementById('toFull').hidden = !item.brief;
+  document.getElementById('figFull').href = item.imgAnimated || item.img;
   document.getElementById('detailFacts').innerHTML = factsFor(item)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   
@@ -615,6 +617,7 @@ function showDetail(item) {
   setProjectParam(item.id);
   
   detailView.classList.add('active');
+  detailView.scrollTop = 0;   // each project opens on its title
 }
 
 function showAbout() {
@@ -1326,59 +1329,26 @@ function initMoonSurface() {
   moonCanvas.addEventListener('click', e => {
     if (!moonSurfaceActive || isDragging) return;
     
-    const rect = moonCanvas.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    
-    raycaster.setFromCamera(mouse, moonCamera);
-    const moonClickables = [moonStarship, moonViper, moonLRO, moonEarth].filter(obj => obj);
-    const moonHits = raycaster.intersectObjects(moonClickables, true);
-    
-    if (moonHits.length > 0) {
-      let objName = moonHits[0].object.userData.name;
-      if (!objName && moonHits[0].object.parent) {
-        objName = moonHits[0].object.parent.userData.name;
-      }
-      if (!objName && moonHits[0].object.parent && moonHits[0].object.parent.parent) {
-        objName = moonHits[0].object.parent.parent.userData.name;
-      }
-      
-      // VIPER click: enter drive mode (in drive mode, open its project)
-      if (objName === 'VIPER') {
-        if (!roverPOVMode) {
-          enterRoverMode();
-        } else {
-          const vpub = PUBS.find(p => p.body === 'VIPER');
-          if (vpub) {
-            showDetail(vpub);
-            highlightPublication('VIPER');
-          }
-        }
-        return;
-      }
-      
+    // same tolerance as a finger: LRO is a few pixels wide, and moving
+    const objName = window.__moonPick(e.clientX, e.clientY);
+    if (objName) {
       // Earth click: leave the Moon entirely, back to the solar system
       if (objName === 'Earth') {
         exitMoonMission();
         return;
       }
       
-      // Starship / LRO: leave drive mode if active, stay on the Moon,
-      // and open the associated project
-      if (objName) {
-        if (roverPOVMode) exitRoverToMoon();
-        const pub = PUBS.find(p => p.body === objName);
-        if (pub) {
-          showDetail(pub);
-          highlightPublication(objName);
-        }
+      // open the associated project; showDetail also starts the drive for
+      // VIPER, the others leave it
+      if (roverPOVMode && objName !== 'VIPER') exitRoverToMoon();
+      const pub = PUBS.find(p => p.body === objName);
+      if (pub) {
+        showDetail(pub);
+        highlightPublication(objName);
       }
     }
   });
-  
-  
-  
-  
+
   // Moon surface mouse controls
   moonCanvas.addEventListener('mousedown', e => {
     if (!moonSurfaceActive) return;
@@ -2045,7 +2015,7 @@ moonCanvas.addEventListener('mousemove', e => {
       if (hoverHint) {
         let hintText = '';
         if (objName === 'Starship') hintText = ' Click to view Starship publication';
-        else if (objName === 'VIPER') hintText = roverPOVMode ? ' Click to view VIPER publication' : ' Click to enter rover driving mode';
+        else if (objName === 'VIPER') hintText = roverPOVMode ? ' Click to view VIPER publication' : ' Click to drive VIPER and read its project';
         else if (objName === 'LRO') hintText = ' Click to view LRO publication';
         else if (objName === 'Earth') hintText = ' Click to return to Earth view';
         
@@ -2955,7 +2925,7 @@ const KEY_TO_DIR = { ArrowUp: 'forward', ArrowDown: 'backward', ArrowLeft: 'left
 document.addEventListener('keydown', e => {
   if (!moonSurfaceActive || !moonViper) return;
   if (e.key === ' ') {
-    if (e.target.closest('summary')) return; // opens the full text of a project
+    if (e.target.closest('#toFull')) return; // goes to the detailed text of a project
     e.preventDefault(); // prevent page scroll
     roverBoost = true;
     return;
