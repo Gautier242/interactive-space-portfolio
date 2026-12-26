@@ -224,6 +224,34 @@ async function cupolaAside(browser) {
   await p.context().close();
 }
 
+// A browser that cannot draw, or stops drawing, says so instead of a black map.
+async function noPicture(browser, opts) {
+  let p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForTimeout(800);
+  assert.ok(!await p.locator('.no-picture').count(), 'no message while the map draws');
+  await p.evaluate(() => { window.lose = renderer.getContext().getExtension('WEBGL_lose_context'); lose.loseContext(); });
+  await p.waitForSelector('.no-picture button', { timeout: 3000 });
+  assert.ok(await p.evaluate(() => { const b = document.querySelector('.no-picture button').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest('.no-picture'); }), 'the message is not covered');
+  await p.evaluate(() => lose.restoreContext());
+  await p.waitForSelector('.no-picture', { state: 'detached', timeout: 3000 });
+  assert.deepEqual([...new Set(p.errors)], [], 'no script error when the picture comes back');
+  await p.context().close();
+
+  const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : get.call(this, t, ...a); }; });
+  p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto(URL_, { waitUntil: 'domcontentloaded' }).catch(() => {});   // the page stops its own loading
+  await p.waitForSelector('.no-picture', { timeout: 8000 });
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator('.no-picture a').innerText(), 'Classic portfolio', 'the classic portfolio is one click away');
+  assert.ok(!await p.locator('.wel-backdrop').count(), 'no welcome card over the message');
+  assert.ok(errors.length <= 1, 'no flood of errors: ' + errors.length);
+  await ctx.close();
+}
+
 async function visit(browser, opts, mobile) {
   const p = await open(browser, opts);
   assert.ok(await p.locator('.wel-card').isVisible(), 'welcome card is shown first');
@@ -1102,6 +1130,8 @@ async function steadyPicture(browser) {
     'cupola, full map': () => cupola(browser, { viewport: { width: 1440, height: 900 }, fullMap: true }, false),
     'cupola, phone': () => cupola(browser, devices['iPhone 13'], true),
     'cupola steps aside': () => cupolaAside(browser),
+    'no picture': () => noPicture(browser, { viewport: { width: 1440, height: 900 } }),
+    'no picture, phone': () => noPicture(browser, devices['iPhone 13']),
     'steady picture': () => steadyPicture(browser),
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),

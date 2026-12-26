@@ -281,3 +281,20 @@ html:not(.mobile-device) .left:fullscreen .rov-hint { top: calc(var(--row) + 200
 .pub-filter button[aria-pressed="true"] { background: #dce7f8; border-color: #dce7f8; color: #0a1226; }
 .mobile-device .pub-filter { padding: 0 16px 8px; gap: 5px; }
 .mobile-device .pub-filter button { min-height: 40px; padding: 0 9px; }
+
+/* no 3D: the message app.js shows in place of the map */
+.no-picture {
+  position: fixed; z-index: 70; top: 50%; left: calc((100vw - var(--cover, 0px)) / 2); translate: -50% -50%;
+  width: min(400px, calc(100vw - var(--cover, 0px) - 32px)); box-sizing: border-box; padding: 24px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 24px; background: #0a1226; color: #dce7f8; font-size: 15px; line-height: 1.5;
+}
+.no-picture strong { font-size: 18px; color: #fff; }
+.no-picture p { margin: 8px 0 16px; }
+body:has(> .no-picture) :is(#canvas3d, #moonSurface) { visibility: hidden; }   /* some browsers paint a lost canvas white */
+.no-picture :is(button, a) {
+  display: inline-block; margin: 0 8px 0 0; padding: 10px 16px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 999px;
+  background: none; color: #fff; font: 600 14px/1.2 Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer;
+}
+.mobile-device .no-picture { top: 122px; translate: -50% 0; padding: 16px 20px; }
+.no-3d .app { visibility: hidden; }
+.no-3d .no-picture { left: 50%; width: min(440px, calc(100vw - 32px)); }

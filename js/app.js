@@ -1074,7 +1074,36 @@ if (isMobileDevice && canvas) {
 
 // No antialias here: the scene is drawn, and smoothed, in cinematic.js's own
 // buffer. This canvas only receives the finished picture.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+// Says so when the browser cannot draw in 3D: never a silent black map.
+function noPicture(title, advice, reload) {
+  document.querySelector('.no-picture')?.remove();
+  const box = document.createElement('div');
+  box.className = 'no-picture';
+  box.setAttribute('role', 'alert');
+  box.innerHTML = '<strong></strong><p></p>' + (reload ? '<button type="button">Reload the page</button>' : '');
+  box.querySelector('strong').textContent = title;
+  box.querySelector('p').textContent = advice;
+  if (reload) box.querySelector('button').onclick = () => location.reload();
+  const classic = document.createElement('a');
+  classic.href = document.querySelector('.portfolio-cta').href;
+  classic.textContent = 'Classic portfolio';
+  box.append(classic);
+  document.body.append(box);
+}
+const ADVICE = 'Check in the browser settings that graphics (hardware) acceleration is on, then restart the browser.';
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); } catch (err) {
+  document.querySelector('.wel-backdrop')?.remove();
+  document.documentElement.classList.add('no-3d');
+  noPicture('Your browser cannot show the 3D map', ADVICE);
+  window.stop();   // everything loaded after this file draws on the map
+  throw err;
+}
+// The graphics chip can drop the page at any time; three.js draws again if it comes back.
+for (const c of [canvas, document.getElementById('moonSurface')]) {
+  c.addEventListener('webglcontextlost', () => noPicture('The 3D picture stopped', 'Reloading usually brings it back. If not: ' + ADVICE[0].toLowerCase() + ADVICE.slice(1), true));
+  c.addEventListener('webglcontextrestored', () => document.querySelector('.no-picture')?.remove());
+}
 renderer.setSize(leftPanel.clientWidth, leftPanel.clientHeight);
 renderer.setPixelRatio(pixelDensity());
 
