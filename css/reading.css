@@ -58,23 +58,20 @@ html:not(.mobile-device) .pub-desc {
   line-height: 1.6; color: var(--r-strong);
   max-width: 72ch; margin: 0 0 22px;
 }
-/* the facts in a row above the text, which keeps the full width to itself */
-.detail-facts { margin-bottom: 24px; padding: 16px 0; border: solid var(--r-line); border-width: 1px 0; }
-/* main.css floats this figure left of the text; here it opens the project, as
-   wide as the sheet: the figures and animations carry the argument */
-.detail-image {
-  float: none; width: 100%; max-width: 100%; margin: 0 0 24px;
-}
+/* the figure and the facts beside the text; glass.css stacks them when narrow */
+.detail-grid { display: grid; grid-template-columns: minmax(200px, 38%) minmax(0, 1fr); gap: 28px; align-items: start; }
+.mobile-device .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.detail-image { float: none; width: 100%; max-width: 100%; margin: 0 0 14px; }
 .detail-image.about-image { max-width: 140px; }
 html .detail-image:not(.about-image) { margin-bottom: 6px; }
 .detail-image:not(.about-image) img { width: 100%; height: auto; max-height: 58vh; object-fit: contain; }
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0 0 14px; font-size: calc(13px * var(--list-font-scale)); }
+.facts { margin: 0 0 14px; font-size: calc(13px * var(--list-font-scale)); }
 .facts dt {
   font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;
-  color: var(--r-soft); font-weight: 700;
+  color: var(--r-soft); font-weight: 700; margin-top: 12px;
 }
 .facts dt:first-child { margin-top: 0; }
-.facts dd { margin: 0; color: var(--r-strong); line-height: 1.45; }
+.facts dd { margin: 3px 0 0; color: var(--r-strong); line-height: 1.45; }
 .detail-links { border-top: 0; padding-top: 0; }
 .detail-links.pub-chips a {
   display: inline-block; padding: 4px 11px; background: none;
@@ -89,21 +86,8 @@ html .detail-image:not(.about-image) { margin-bottom: 6px; }
 }
 .detail-main .detail-desc strong { color: var(--r-strong); font-weight: 600; }
 .detail-main .detail-subsection h4 { color: var(--r-strong); }
-.detail-main .detail-desc p { margin: 0 0 1.1em; }
-/* the short version: one figure, titled parts, then the detailed text */
 .key-figure { margin: 0 0 1.2em; color: var(--r-strong); }
 .key-figure strong { display: block; font-size: 2.6em; line-height: 1.1; letter-spacing: -.02em; }
-.detail-main .detail-desc h4 { margin: 0 0 .3em; font-size: 1.12em; color: var(--r-strong); }
-.full-text { margin-top: 2em; padding-top: 1.4em; border-top: 1px solid var(--r-line); outline: none; }
-.detail-main .detail-desc .full-text h4 { font-size: 1.35em; margin-bottom: .7em; }
-.to-full {
-  display: block; margin: 0 0 22px; padding: 11px 20px; cursor: pointer;
-  border: 0; border-radius: 999px; background: var(--r-accent); color: var(--r-page);
-  font-family: inherit; font-weight: 600; font-size: calc(15px * var(--list-font-scale)); line-height: 1.3;
-}
-.to-full[hidden] { display: none; }
-.to-full:hover { text-decoration: underline; text-underline-offset: 3px; }
-html:has(.full-text) :is(.detail-title, .detail-lead, #detailImg, #detailDesc > :not(.full-text)) { cursor: pointer; }
 /* a figure told in steps: one button and one sentence per picture */
 .fig-steps { margin: 0 0 8px; }
 .fig-steps[hidden] { display: none; }

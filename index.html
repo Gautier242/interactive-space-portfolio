@@ -141,18 +141,17 @@
         </div>
         </div>
       <div class="detail-content">
-        <!-- Fiche layout: summary first, then the facts a reviewer looks for
-             (where, venue, team, links) beside the text, not under it. -->
+        <!-- Fiche layout: the figure and the facts a reviewer looks for (where,
+             venue, team, links) beside the detailed text, not above it. -->
         <h3 class="detail-title" id="detailTitle"></h3>
         <p class="detail-lead" id="detailLead"></p>
-        <button type="button" class="to-full" id="toFull" hidden>Read the detailed description <span aria-hidden="true">↓</span></button>
-        <div class="fig-steps" id="figSteps" hidden></div>
-        <div class="detail-image" id="detailImageContainer">
-          <img id="detailImg" src="" alt=""/>
-        </div>
-        <a class="fig-full" id="figFull" target="_blank" rel="noopener">Open the figure full size</a>
         <div class="detail-grid">
           <aside class="detail-facts">
+            <div class="fig-steps" id="figSteps" hidden></div>
+            <div class="detail-image" id="detailImageContainer">
+              <img id="detailImg" src="" alt=""/>
+            </div>
+            <a class="fig-full" id="figFull" target="_blank" rel="noopener">Open the figure full size</a>
             <dl class="facts" id="detailFacts"></dl>
             <div class="detail-links" id="detailLinks"></div>
           </aside>

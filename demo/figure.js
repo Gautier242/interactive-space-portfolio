@@ -1,8 +1,7 @@
-/* FIGURE — the way to the detailed text of a project. The button on top, the
- * title, the summary and the figure all lead there; the link under the figure
- * opens the largest file we ship, where the browser's own "save image" works.
- * A project with `steps` tells its figure picture by picture: it plays by
- * itself until the reader picks a step or presses Pause.
+/* FIGURE — the figure of a project. The link under it opens the largest file
+ * we ship, where the browser's own "save image" works. A project with `steps`
+ * tells its figure picture by picture: it plays by itself until the reader
+ * picks a step or presses Pause.
  */
 (function () {
   const sheet = document.getElementById('detailView');
@@ -13,17 +12,6 @@
     const top = sheet.querySelector('.detail-header').getBoundingClientRect().bottom + 12;
     sheet.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: still.matches ? 'auto' : 'smooth' });
   }
-  function goToFullText() {
-    const text = sheet.querySelector('.full-text');
-    if (!text) return;
-    text.focus({ preventScroll: true });
-    bringUp(text);
-  }
-
-  sheet.addEventListener('click', e => {
-    if (e.target.closest('a') || String(getSelection())) return;   // a link, or text being selected
-    if (e.target.closest('#toFull, #detailTitle, #detailLead, #detailImg, #detailDesc > :not(.full-text)')) goToFullText();
-  });
 
   const STEP_MS = 5000;
   const img = document.getElementById('detailImg'), box = document.getElementById('figSteps');

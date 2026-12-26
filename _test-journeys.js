@@ -588,7 +588,7 @@ async function moonClicks(browser, opts) {
   await p.mouse.click(...at);
   await detailOpen(p);
   assert.strictEqual(await title(p), await p.evaluate(() => PUBS.find(x => x.id === 'rover').title));
-  assert.ok(await p.evaluate(() => roverPOVMode && document.querySelector('.full-text').offsetHeight > 0), 'driving, with the text beside');
+  assert.ok(await p.evaluate(() => roverPOVMode && document.querySelector('#detailDesc').offsetHeight > 0), 'driving, with the text beside');
   const p0 = await p.evaluate(() => moonViper.position.toArray());
   await p.keyboard.down('ArrowUp');
   await p.waitForFunction(a => Math.hypot(moonViper.position.x - a[0], moonViper.position.z - a[2]) > 0.5, p0, { timeout: 15000 });
@@ -678,78 +678,45 @@ async function stepPictures(browser) {
   await p.context().close();
 }
 
-// a project opens on its short text, and its detailed text is never folded away
+// a project opens on its detailed text, beside the figure, without repeating the list
 async function shortText(browser, opts) {
-  const p = await open(browser, opts);
+  const p = await open(browser, opts), phone = !!(opts && opts.isMobile);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  const look = () => p.evaluate(() => {
-    const d = document.querySelector('#detailDesc .full-text'), b = document.getElementById('toFull');
-    const box = document.querySelector('.detail-view').getBoundingClientRect();
-    const inView = e => { if (!e) return false; const r = e.getBoundingClientRect();
-      return r.height > 0 && r.top >= Math.max(0, box.top) && r.bottom <= Math.min(innerHeight, box.bottom); };
-    return { shown: !!d && d.offsetHeight > 100, heading: inView(d && d.querySelector('h4')), button: inView(b) };
-  });
-  // From the list: the title, the picture and the summary all lead to it.
   for (const part of ['.pub-title', '.pub-image', '.pub-desc']) {
     const el = p.locator('.pub-card[data-id="swot"] ' + part);
     if (!await el.isVisible()) continue;   // the phone list leaves the summary out
     await el.click();
     await detailOpen(p);
-    assert.ok((await look()).shown, `detailed text shown from ${part}`);
+    assert.ok(await p.evaluate(() => document.getElementById('detailDesc').offsetHeight > 100), `detailed text shown from ${part}`);
     await p.evaluate(() => hideDetail());
   }
-  // In every project: a button in the first view, and the title, the summary
-  // and the figure, all go to the detailed text; the next project starts on top.
+  const all = [];
   for (const id of IDS) {
     await p.evaluate(i => openProjectById(i), id);
-    await p.waitForTimeout(900);
-    const s = await look();
-    assert.ok(s.shown && s.button && !s.heading, `${id} opens on top, button in view: ${JSON.stringify(s)}`);
-    for (const way of id === 'swot' ? ['#toFull', '#detailTitle', '#detailLead', '#detailImg', '#detailDesc > p'] : ['#toFull']) {
-      await p.evaluate(i => openProjectById(i), id);
-      await p.click(way);
-      await p.waitForTimeout(900);
-      assert.ok((await look()).heading, `${id}: ${way} goes to the detailed text`);
-    }
+    await p.waitForTimeout(400);
+    all.push(await p.evaluate(id => {
+      const x = PUBS.find(q => q.id === id), $ = i => document.getElementById(i), flat = t => t.replace(/\s+/g, '');
+      const box = document.createElement('div'); box.innerHTML = x.extendedDesc;
+      const text = $('detailDesc').getBoundingClientRect(), fig = $('detailImg').getBoundingClientRect(), c = document.querySelector('.detail-content');
+      return { id, long: box.textContent.split(/\s+/).length > 90, whole: flat($('detailDesc').textContent).endsWith(flat(box.textContent)),
+        repeated: !!$('detailLead').offsetHeight, heads: $('detailDesc').querySelectorAll('h4').length,
+        beside: text.left >= fig.right && text.top < innerHeight / 2,
+        vague: x.links.filter(l => /^https:\/\/(www\.nasa\.gov|fdl\.ai)\/$/.test(l.u) && !/website/i.test(linkLabel(l))).length,
+        wide: c.scrollWidth - c.clientWidth };
+    }, id));
   }
-  assert.strictEqual(p.context().pages().length, 1, 'the figure opens no new tab');
+  assert.strictEqual(all.length, 9);
+  assert.deepStrictEqual(all.filter(x => !x.long || !x.whole || x.repeated || x.heads || (!phone && !x.beside) || x.vague || x.wide > 1), [], 'every project: whole text, once, beside its figure');
   assert.ok(await p.evaluate(() => document.getElementById('figFull').getBoundingClientRect().top >= document.getElementById('detailImg').getBoundingClientRect().bottom), 'its link sits under the figure');
   assert.match(await p.evaluate(() => document.getElementById('figFull').href), /\.webp$/, 'the full size figure keeps its link');
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by day');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable as it opens');
   await p.click('.read-mode');
   await p.waitForTimeout(400);
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
+  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable in the other mode');
   await p.evaluate(() => showAbout());
-  assert.ok(!await p.isVisible('#toFull'), 'no button without a detailed text');
   assert.ok(!await p.isVisible('#figFull'), 'no figure link under the portrait');
-  // Every project: same format, nothing lost from the full text, honest links.
-  const all = await p.evaluate(() => PUBS.filter(x => x.id !== 'about').map(x => {
-    showDetail(x);
-    const q = c => [...document.getElementById('detailDesc').querySelectorAll(c)];
-    const flat = t => t.replace(/\s+/g, '');
-    const box = document.createElement('div'); box.innerHTML = x.extendedDesc;
-    const press = q('.press-row')[0];
-    return { id: x.id, heads: q(':scope > h4').length,
-      words: q(':scope > h4 + p').reduce((n, e) => n + e.textContent.trim().split(/\s+/).length, 0),
-      lead: document.getElementById('detailLead').textContent.split(/\s+/).length,
-      lost: flat(box.textContent).length - q(':scope > .full-text p, :scope > .in-press').reduce((n, e) => n + flat(e.textContent).length, 0),
-      pressHidden: !!press && !!press.closest('.full-text'),
-      vague: x.links.filter(l => /^https:\/\/(www\.nasa\.gov|fdl\.ai)\/$/.test(l.u) && !/website/i.test(linkLabel(l))).length,
-      wide: document.querySelector('.detail-content').scrollWidth - document.querySelector('.detail-content').clientWidth };
-  }));
-  assert.strictEqual(all.length, 9);
-  assert.deepStrictEqual(all.filter(x => x.vague), [], 'a link says where it goes');
-  assert.deepStrictEqual(all.filter(x => x.heads < 3 || x.words <= 40 || x.words > 130 || x.lead > 45 || x.lost || x.pressHidden || x.wide > 1), [], 'short text on every project');
-  // Space drives VIPER on the Moon, except on the button to the detailed text.
-  assert.deepStrictEqual(await p.evaluate(() => {
-    const was = [moonSurfaceActive, moonViper, roverBoost];
-    const taken = el => { const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
-    moonSurfaceActive = true; moonViper = moonViper || {};
-    const r = [taken(document.getElementById('toFull') || document.body), taken(document.body)];
-    [moonSurfaceActive, moonViper, roverBoost] = was;
-    return r;
-  }), [false, true], 'Space on the button, then on the Moon');
+  assert.ok(await p.evaluate(() => document.querySelector('.detail-content').innerText.length > 300), 'About keeps its text');
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
 }
@@ -779,8 +746,6 @@ async function projectsFirst(browser) {
     });
     assert.ok(Math.abs(d.off) < 5, `Earth centred beside the project at ${width} px: off by ${Math.round(d.off)}`);
     assert.ok(d.left > 40 && d.right > 40, `Earth whole beside the project at ${width} px: ${JSON.stringify(d)}`);
-    const fig = await p.evaluate(() => document.getElementById('detailImg').clientWidth / document.querySelector('.detail-content').clientWidth);
-    assert.ok(fig > 0.6, `figure large at ${width} px: ${fig.toFixed(2)} of the sheet`);
     await p.context().close();
   }
 
