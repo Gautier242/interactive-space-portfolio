@@ -1,11 +1,11 @@
 /* OPENING SHOT — sunrise over the Earth.
  * The camera hangs just behind the Earth, on its night side, looking back at
  * the Sun: a huge crescent in the foreground, the other planets far beyond.
- * The Sun starts hidden and rises once the welcome card is closed. The shot
- * travels with the Earth, then sways slowly, and surrenders the moment the
- * visitor touches the 3D view. It is seen from inside the Station's Cupola
- * (cupola.js), which the visitor leaves by moving. Zooming out from here
- * leads to the whole system.
+ * The Sun starts hidden and rises once the welcome card is closed. Then, as on
+ * board, day and night follow one another: it crosses the window, sets on the
+ * other side, and rises again, a sixteenth of a day told in under a minute.
+ * It is seen from inside the Station's Cupola (cupola.js), which the visitor
+ * leaves by moving. Zooming out from here leads to the whole system.
  */
 (function () {
   const panel = document.getElementById('leftPanel');
@@ -28,26 +28,41 @@
   // looked at is far beyond, on the Sun's side: outwards, sideways, up.
   const TALL = { dist: 15, from: 19, to: 33, lean: 25, aimOut: -60, aimSide: 0, aimUp: 0 };
   const WIDE = { dist: 13, from: 25, to: 38.5, lean: 48, aimOut: -60, aimSide: 6, aimUp: 0 };
-  const RISE = 16;   // seconds
+  const RISE = 16, DAY = 12, NIGHT = 6, LAP = 2 * RISE + DAY + NIGHT;   // seconds: rise, day, set, night
   const RAD = Math.PI / 180;
 
   const e = new THREE.Vector3(), out = new THREE.Vector3(), side = new THREE.Vector3(), aim = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const welcoming = () => !!document.querySelector('.wel-backdrop');
-  let sway = 0, rise = still ? 1 : 0;   // rise: 0 night, 1 the Sun is up
+  const over = t => Math.cos(Math.PI * (ease(t, RISE, RISE + DAY) + ease(t, LAP - NIGHT, LAP)));
+  const ease = (x, a, b) => THREE.MathUtils.smootherstep(x, a, b);
+  let clock = still ? RISE : 0, rise = 0;   // clock: seconds since the first sunrise began; rise: 0 night, 1 the Sun is up
   function place() {
+    const t = clock % LAP;
+    rise = Math.min(1, t / RISE, Math.max(0, (LAP - NIGHT - t) / RISE));
+    // the Sun goes over to the other side by day, and comes back unseen by night
+    const side01 = over(t);
     const b = bodies.Earth;
     out.set(Math.cos(b.angle), 0, Math.sin(b.angle));
     side.crossVectors(UP, out);
     e.copy(out).multiplyScalar(b.orbit);
     const s = panel.clientHeight > panel.clientWidth ? TALL : WIDE;
-    const swing = (s.from + (s.to - s.from) * (1 - Math.pow(1 - rise, 2.2)) + Math.sin(sway) * 1.2) * RAD;
+    const swing = (s.from + (s.to - s.from) * (1 - Math.pow(1 - rise, 2.2))) * RAD;
     const off = s.dist * Math.sin(swing);
     camera.position.copy(e).addScaledVector(out, s.dist * Math.cos(swing))
-      .addScaledVector(side, off * Math.sin(s.lean * RAD)).addScaledVector(UP, off * Math.cos(s.lean * RAD));
-    aim.copy(e).addScaledVector(out, s.aimOut).addScaledVector(side, s.aimSide).addScaledVector(UP, s.aimUp);
+      .addScaledVector(side, off * Math.sin(s.lean * side01 * RAD)).addScaledVector(UP, off * Math.cos(s.lean * side01 * RAD));
+    aim.copy(e).addScaledVector(out, s.aimOut).addScaledVector(side, s.aimSide * side01).addScaledVector(UP, s.aimUp);
     camera.lookAt(aim);
+  }
+  // The Moon keeps the Sun company: a thin crescent above the horizon, that sets
+  // behind the Earth at midday and comes out on the other side.
+  function moon() {
+    const m = bodies.Moon, a = bodies.Earth.angle + Math.PI + 36 * RAD * over(clock % LAP);
+    m.angle = a / 3;   // app.js moonSpeed
+    m.mesh.position.copy(bodies.Earth.mesh.position);
+    m.mesh.position.x += Math.cos(a) * m.moonDist;
+    m.mesh.position.z += Math.sin(a) * m.moonDist;
   }
   place();
 
@@ -62,19 +77,19 @@
     p.at.copy(camera.position).applyAxisAngle(UP, a).sub(e.set(bodies.Earth.orbit, 0, 0));
     p.look.set(0, 0, -1).applyQuaternion(camera.quaternion).applyAxisAngle(UP, a);
   }
+  // Has anything but the shot itself moved the camera since the last picture?
+  function left() {
+    pose(now3);
+    return now3.at.distanceTo(seat.at) > 0.001 || now3.look.distanceTo(seat.look) > 0.001;
+  }
   function cupola(dt) {
     dt = Math.min(0.25, dt);   // real time: a slow device must not stay stuck in the window
-    if (directing && !window.__tourDriving) pose(seat);
-    else if (seated) {
-      pose(now3);
-      if (window.__tourDriving || now3.at.distanceTo(seat.at) > 0.05 || now3.look.distanceTo(seat.look) > 0.01) seated = false;
-    }
     out01 = still ? +!seated : THREE.MathUtils.clamp(out01 + (seated ? -dt : dt) / OUT, 0, 1);
     Cupola.update(out01, rise);
   }
 
-  // Motion on arrival reads as "alive"; motion that fights your input reads
-  // as broken. So the shot stops permanently on the first real interaction.
+  // Until the first real interaction the shot holds the camera. After it, the
+  // days still go by for whoever sits in the Cupola, until they move.
   let directing = true;
   const EVENTS = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
   const stop = ev => {
@@ -104,27 +119,25 @@
     // and it only dazzles right beside the Earth, never over the map
     SunActivity.glare = 1 - Math.max(near, THREE.MathUtils.smoothstep(camera.position.distanceTo(bodies.Earth.mesh.position), 28, 50));
     orbits.forEach(l => { l.visible = near > 0.02; });   // edge-on they pile up into stripes
-    root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && rise < 1 &&
+    root.classList.toggle('sunrise', directing && !window.__tourDriving && !welcoming() && clock < RISE &&
       !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive));   // tour3.css: quiet buttons
-    if (window.__tourDriving) { cupola(real); return; }
-    if (directing) {
-      if (!still) {
-        // the Sun waits for the visitor, over the lights of the American coast
-        if (!welcoming()) rise = Math.min(1, rise + dt / RISE);
-        else if (globe) globe.rotation.y = 0.2;
-        if (rise === 1) sway += dt * 0.07;
-      }
-      place();
-      cupola(real);
-      return;
-    }
+    if (window.__tourDriving) { seated = false; cupola(real); return; }
     // Once the visitor drives, keep carrying them along with the Earth while
     // they are near it, and let go progressively as they pull back.
     const w = 1 - THREE.MathUtils.smoothstep(camera.position.length(), 160, 320);
-    if (moved && w > 0) {
+    if (moved && w > 0 && !directing) {
       turn.setFromAxisAngle(UP, -moved * w);
       camera.position.applyQuaternion(turn);
       camera.quaternion.premultiply(turn);
+    }
+    if (seated && !directing && left()) seated = false;
+    if (seated || directing) {
+      // the Sun waits for the visitor, over the lights of the American coast
+      if (welcoming()) { if (globe && !still) globe.rotation.y = 0.2; }
+      else if (!still) clock += dt;
+      place();
+      pose(seat);
+      if (seated) moon();
     }
     cupola(real);
   }
@@ -138,8 +151,9 @@
     suspend() { window.__tourDriving = true; },
     resume() { window.__tourDriving = false; },
     // Coming back after an early gesture stopped the sunrise: the Sun is up,
-    // or the visitor would be returned to the night for good.
-    place() { if (!directing) rise = 1; place(); lastAngle = bodies.Earth.angle; pose(seat); seated = true; out01 = 0; },
-    set rise(v) { rise = v; },
+    // not the night they left.
+    place() { if (!directing) clock = RISE; place(); lastAngle = bodies.Earth.angle; pose(seat); seated = true; out01 = 0; },
+    set rise(v) { clock = v * RISE; },
+    set clock(v) { clock = v; },
   };
 })();

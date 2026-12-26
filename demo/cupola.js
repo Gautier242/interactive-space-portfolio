@@ -7,7 +7,7 @@
  */
 (function () {
   if (typeof camera === 'undefined') return;
-  const RING = 0.72;           // round window, share of the free part of the map
+  const RING = 0.56;           // round window, share of the free part of the map
   const HUB = 1.43, RIM = 1.58, RIM_Z = -0.7;   // hexagon around it, outer hexagon nearer the eye
 
   const mat = new THREE.ShaderMaterial({
@@ -32,15 +32,23 @@
         vec3 N = normalize(vN); if (dot(N, vP) > 0.0) N = -N;
         vec3 L = normalize(uSun - vP), E = normalize(uEarth - vP), V = normalize(-vP);
         float sun = max(dot(N, L), 0.0), earth = max(dot(N, E) * 0.6 + 0.4, 0.0);
-        float sheen = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        // sunlight scattered around the window it comes through
-        float halo = exp(-2.2 * length(vP.xy / -vP.z - uSun.xy / -uSun.z));
-        float wear = 0.82 + 0.18 * sin(vO.x * 9.0 + 2.0 * sin(vO.y * 7.0)) * sin(vO.y * 11.0 + vO.z * 5.0);
-        float away = 0.35 + 0.65 * exp(-0.9 * length(vP.xy / -vP.z - uSun.xy / -uSun.z));
-        vec3 c = vec3(0.010, 0.013, 0.020) * (0.6 + 0.4 * N.y + 0.8 * N.z)
-               + vec3(0.030, 0.045, 0.080) * earth * (0.35 + 0.65 * uDay)
-               + vec3(1.00, 0.84, 0.62) * uDay * (sun * 0.9 + sheen * halo * 0.5 + halo * 0.10) * away;
-        gl_FragColor = vec4(c * uTint * wear, 1.0);
+        // brushed aluminium: fine streaks along each piece, and what surrounds it
+        // seen in them, the bright Earth on one side, the Sun, the dark cabin
+        float grain = fract(sin(floor((vO.x + vO.y) * 420.0) * 12.9898) * 43758.5453) - 0.5;
+        N = normalize(N + vec3(grain * 0.10, -grain * 0.10, 0.0));
+        vec3 R = reflect(-V, N);
+        float gap = length(vP.xy / -vP.z - uSun.xy / -uSun.z);     // to the Sun, in the window
+        float away = 0.30 + 0.70 * exp(-0.9 * gap), halo = exp(-2.2 * gap);
+        float glint = pow(max(dot(R, L), 0.0), 14.0) + 0.35 * pow(max(dot(R, L), 0.0), 3.0);
+        float blue = smoothstep(-0.2, 1.0, dot(R, E));
+        float edge = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        float lamp = pow(max(dot(R, normalize(vec3(0.25, 0.75, 0.6))), 0.0), 6.0);   // the cabin behind
+        vec3 metal = vec3(0.91, 0.92, 0.95) * (0.94 + 0.12 * grain);
+        vec3 c = metal * (vec3(0.026, 0.030, 0.038) * (0.7 + 0.5 * N.y + 0.6 * N.z)
+               + vec3(0.085, 0.095, 0.115) * lamp
+               + vec3(0.050, 0.085, 0.160) * (blue + 0.4 * earth) * (0.25 + 0.75 * uDay)
+               + vec3(1.00, 0.86, 0.68) * uDay * (sun * 0.42 + glint * 0.9 + edge * halo * 0.6 + halo * 0.10) * away);
+        gl_FragColor = vec4(c * uTint, 1.0);
       }`,
   });
   const dark = mat.clone();    // seals and bolts; shares the lights below
@@ -77,6 +85,17 @@
   wall.geometry.computeVertexNormals();
   wall.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'XYZ');
   wall.position.z = RIM_Z + 0.55;
+  // what makes it the Cupola: a crank for each window's shutter, on the plate
+  for (let i = 0; i < 6; i++) {
+    const a = (i + .5) * Math.PI / 3, k = new THREE.Group();
+    const part = (geo, z, m) => { const o = new THREE.Mesh(geo.rotateX(Math.PI / 2), m || mat); o.position.z = z; k.add(o); return o; };
+    part(new THREE.CylinderGeometry(0.075, 0.085, 0.04, 24), 0.02, dark);
+    part(new THREE.CylinderGeometry(0.055, 0.06, 0.07, 6), 0.06);
+    part(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 12), 0.11, dark);
+    k.position.set(1.36 * Math.cos(a - .52), 1.36 * Math.sin(a - .52), -0.965);
+    k.scale.setScalar(0.8);
+    group.add(k);
+  }
   const bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 8).rotateX(Math.PI / 2), mat, 36);
   const at = new THREE.Matrix4();
   for (let i = 0; i < 36; i++) bolts.setMatrixAt(i, at.makeTranslation(1.165 * Math.cos((i + .5) * Math.PI / 18), 1.165 * Math.sin((i + .5) * Math.PI / 18), -0.965));
@@ -86,13 +105,47 @@
   camera.add(group);
   if (!camera.parent) scene.add(camera);
 
+  // From here one sees the Earth, the Sun and the Moon: the planets are far too
+  // big in this model not to spoil the window. The layer also takes them away
+  // from the pointer, which would name things nobody sees.
+  const OUTSIDE = ['Earth', 'Moon'], HIDDEN = 1;
+  let alone = false;
+  function hideTheRest(on) {
+    if (!on && !alone) return;
+    alone = on;
+    Object.keys(bodies).forEach(n => {
+      if (OUTSIDE.includes(n)) return;
+      bodies[n].mesh.visible = !on;
+      bodies[n].mesh.traverse(o => o.layers.set(on ? HIDDEN : 0));   // every time: models arrive late
+    });
+    moonOrbits.forEach(o => { o.line.visible = !on; });
+  }
+
+  // Between the Earth and the Sun the Moon would only show its night side, a black
+  // hole in the sky: here its light comes from the Sun's side of the window.
+  const moon = bodies.Moon.mesh, moonSun = { value: new THREE.Vector3() };
+  moon.traverse(o => { if (o.material && o.material.uniforms) o.material.uniforms.uSunPos = moonSun; });
+  const air = bodies.Earth.mesh.userData.spinTarget.userData.air, airK = air.material.uniforms.uK.value;
+  const eye = new THREE.Vector3(), across = new THREE.Vector3();
+  function lightTheMoon(near) {
+    moon.scale.setScalar(near ? 0.32 : 1);   // from the Station it is no bigger than the Sun
+    moonSun.value.set(0, 0, 0);
+    if (!near) return;
+    eye.copy(camera.position).sub(moon.position).normalize();
+    across.copy(moon.position).negate().normalize();
+    across.addScaledVector(eye, -across.dot(eye)).normalize().addScaledVector(eye, 0.25);
+    moonSun.value.copy(moon.position).addScaledVector(across, 100);
+  }
+
   const view = new THREE.Matrix4();
   window.Cupola = {
     group,
     // out: 0 seated inside, 1 gone through the window. day: 0 night, 1 the Sun is up.
     update(out, day) {
       group.visible = out < 1;
-      bodies.ISS.mesh.visible = out > 0;   // nobody sees the Station from inside it
+      hideTheRest(out === 0);
+      lightTheMoon(out === 0);
+      air.visible = out < 1; air.material.uniforms.uK.value = airK * (1 - out);
       if (!group.visible) return;
       const h = leftPanel.clientHeight, r = RING * Math.min(leftPanel.clientWidth - coveredWidth(), h) / h * Math.tan(camera.fov * Math.PI / 360);
       group.scale.set(r, r, 1);

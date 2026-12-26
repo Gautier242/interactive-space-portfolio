@@ -133,7 +133,7 @@
     if (!h || !items.length) return;
     const k = (h / 2) / Math.tan((camera.fov * Math.PI / 180) / 2);
 
-    const opening = !pulsing && window.__framing && window.__framing.opening;
+    const opening = !pulsing && window.__framing && (window.__framing.opening || window.__framing.seated);
     for (const it of items) {
       // steady and discreet: the map must not blink
       if (!pulsing) { it.ret.material.opacity = 0.32; it.ret.material.color.copy(GOLD); }

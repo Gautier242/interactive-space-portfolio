@@ -464,14 +464,11 @@
   // Air seen edge-on: a shell slightly larger than the globe, drawn behind it.
   // Brightness follows how close each sightline passes to the surface.
   // color, thickness (planet radii), strength, twilight = how orange it turns
+  // Only the Earth has it, and only from the Cupola (demo/cupola.js fades it):
+  // from space it read as a glow stuck around the planets.
   // ==========================================================================
   var AIR = {
-    Earth:   { c: [0.20, 0.46, 1.0],  h: 0.060, k: 1.7, twilight: 1 },
-    Venus:   { c: [1.0, 0.82, 0.55],  h: 0.030, k: 1.0, twilight: 0.3 },
-    Mars:    { c: [0.85, 0.55, 0.40], h: 0.022, k: 0.5, twilight: 0 },
-    Titan:   { c: [0.95, 0.60, 0.25], h: 0.060, k: 0.9, twilight: 0 },
-    Uranus:  { c: [0.50, 0.85, 0.95], h: 0.022, k: 0.6, twilight: 0 },
-    Neptune: { c: [0.25, 0.45, 1.0],  h: 0.022, k: 0.8, twilight: 0 }
+    Earth:   { c: [0.20, 0.46, 1.0],  h: 0.060, k: 1.7, twilight: 1 }
   };
   var AIR_VERT = [
     'varying vec3 vWorldPos;',
@@ -530,6 +527,7 @@
     );
     shell.raycast = function () {};
     target.add(shell);
+    target.userData.air = shell;
   }
 
   // ==========================================================================

@@ -107,7 +107,7 @@
   const view = () => onMoon() ? moonCamera : camera;
   function candidates() {
     if (onMoon()) return Object.entries(moonObjs()).filter(e => e[1]);
-    const c = Object.keys(bodies).map(n => [n, bodies[n].mesh]);
+    const c = Object.keys(bodies).filter(n => bodies[n].mesh.visible).map(n => [n, bodies[n].mesh]);
     if (typeof sun !== 'undefined') c.push(['Sun', sun]);
     return c;
   }

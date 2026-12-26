@@ -131,8 +131,27 @@ async function cupola(browser, opts, mobile) {
     assert.ok(s.sun < .85, 'the Sun rises in the round window: ' + JSON.stringify(s));
     assert.strictEqual(await p.evaluate(() => bodies.Mars.mesh.children.some(c => c.isLineSegments && c.visible)), false, 'no brackets on the opening view');
   }
+  // a whole day goes by: the Sun crosses, sets on the other side, and rises again
+  const sunAt = async t => {
+    await p.evaluate(t => { __framing.clock = t; }, t); await p.waitForTimeout(250);
+    await inside('clock ' + t);
+    return p.evaluate(() => {
+      const d = sun.position.clone().sub(camera.position).normalize(), e = bodies.Earth.mesh.position.clone().sub(camera.position);
+      const up = d.angleTo(e) - Math.asin(7 / e.length()), v = sun.position.clone().project(camera);
+      return { up, x: v.x };
+    });
+  };
+  const noon = await sunAt(22), night = await sunAt(47), dawn = await sunAt(50 + 14);
+  assert.ok(noon.up > 0 && night.up < 0 && dawn.up > 0, 'day, night, then day again ' + JSON.stringify({ noon, night, dawn }));
+  const [rises, sets] = [await sunAt(12), await sunAt(32)];
+  assert.ok((rises.x - noon.x) * (sets.x - noon.x) < 0, 'it sets on the other side ' + JSON.stringify({ rises, noon, sets }));
+  const outside = () => p.evaluate(() => Object.keys(bodies).filter(n => bodies[n].mesh.visible).sort().join());
+  assert.strictEqual(await outside(), 'Earth,Moon', 'only the Earth, the Moon and the Sun from the Cupola');
+  await sunAt(16);
   const gone = async what => {
     await p.waitForTimeout(1800);
+    assert.ok((await outside()).includes('Mars'), what + ': the planets are back');
+    assert.strictEqual(await p.evaluate(() => bodies.Earth.mesh.userData.spinTarget.userData.air.visible), false, what + ': no glow around the Earth');
     const s = await look();
     assert.ok(!s.shown && s.iss, what + ' goes out into space ' + JSON.stringify(s));
   };
@@ -831,12 +850,13 @@ async function matteSun(browser) {
       const g = new OffscreenCanvas(600, 640).getContext('2d');
       g.drawImage(img, 0, 0);
       const d = g.getImageData(0, 0, 600, 640).data, X = at.x, Y = at.y - 130;
-      let disc = 0, white = 0, light = 0, outside = 0;
+      let disc = 0, white = 0, light = 0, limb = 0, outside = 0;
       const row = { on: [], off: [] };
       for (let y = 0; y < 640; y++) for (let x = 0; x < 600; x++) {
         const i = (y * 600 + x) * 4, r = Math.hypot(x - X, y - Y) / at.px, l = (d[i] + d[i + 1] + d[i + 2]) / 3;
         if (r < 0.95) { disc++; light += l; if (Math.min(d[i], d[i + 1], d[i + 2]) > 225) white++; }
-        if (r > 1.1 && r < 4) outside += l;
+        if (r > 1.03 && r < 1.35) limb += l;
+        if (r > 1.7 && r < 4) outside += l;
         if (Math.abs(x - X) > 150) {
           const k = Math.abs(y - Y) < 2 ? 'on' : Math.abs(Math.abs(y - Y) - 25) < 4 ? 'off' : null;
           if (k) row[k].push(l);
@@ -844,7 +864,7 @@ async function matteSun(browser) {
       }
       // the median: a planet on that line is not a ray
       const mid = a => a.sort((u, v) => u - v)[a.length >> 1];
-      return { white: white / disc, light: light / disc, ray: mid(row.on) - mid(row.off), outside };
+      return { white: white / disc, light: light / disc, ray: mid(row.on) - mid(row.off), limb, outside };
     }, [png, at]);
   };
   for (const dist of [160, 420, 900]) {
@@ -855,7 +875,9 @@ async function matteSun(browser) {
   }
   // eruptions also start by themselves: a negative phase keeps the first look quiet
   const quiet = await look(160, -0.9), burst = await look(160, 0.35);
-  assert(burst.outside > quiet.outside * 1.08, `an eruption leaves the Sun: ${quiet.outside | 0} -> ${burst.outside | 0}`);
+  assert(burst.limb > quiet.limb * 1.03, `an eruption leaves the Sun: ${quiet.limb | 0} -> ${burst.limb | 0}`);
+  const late = await look(160, 0.8);
+  for (const b of [burst, late]) assert(b.outside < quiet.outside * 1.05, `and stays small beside it: ${quiet.outside | 0} -> ${b.outside | 0}`);
   assert(!p.errors.length, p.errors.join('\n'));
   await p.context().close();
 }

@@ -254,6 +254,7 @@
     glow.set(0, 0, 0);
     let seen = SunActivity.glare;   // only near the Earth, where the Sun dazzles
     for (const b of blockers) {
+      if (!b.mesh.visible) continue;
       toBody.copy(b.mesh.position).sub(camera.position);
       const d = toBody.length();
       if (d > dist || d < b.size) continue;
