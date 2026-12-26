@@ -703,9 +703,10 @@
     hatch.position.y = 16.95;
     g.add(hatch);
 
-    // belt of solar panels under the nose
+    // belt of solar panels under the nose: black, unlike the blue wings elsewhere
+    var panel = new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: 0.3, roughness: 0.45 });
     for (var s = 0; s < 12; s++) {
-      onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.7), matSolar()), s / 12 * Math.PI * 2, 11.7, 0.02);
+      onSkin(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.7), panel), s / 12 * Math.PI * 2, 11.7, 0.02);
     }
 
     // crew cabin: a row of windows leaning with the nose

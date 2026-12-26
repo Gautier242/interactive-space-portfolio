@@ -1137,6 +1137,26 @@ scene.add(starField);
 let moonScene, moonCamera, moonRenderer;
 let moonSurfaceActive = false;
 let moonStarship, moonViper, moonLRO, moonEarth;
+const STARSHIP_HOP = 5; // low enough to stay in frame from the ground
+// What the visitor looks at on the Moon: drag turns around it, zoom goes to it.
+const moonPivot = new THREE.Vector3();
+function lookOnMoon(x, y, z) {
+  moonPivot.set(x, y, z);
+  moonCamera.lookAt(moonPivot);
+}
+function zoomMoon(step) {
+  const p = moonCamera.position, off = p.clone().sub(moonPivot);
+  p.copy(moonPivot).add(off.setLength(Math.max(3, Math.min(150, off.length() - step))));
+  p.y = Math.max(p.y, MoonMission.heightAt(p.x, p.z) + 1);   // never under the ground
+}
+function orbitMoon(dx, dy) {
+  const s = new THREE.Spherical().setFromVector3(moonCamera.position.clone().sub(moonPivot));
+  s.theta -= dx * 0.005;
+  s.phi = Math.max(0.1, Math.min(Math.PI - 0.1, s.phi - dy * 0.005));
+  moonCamera.position.setFromSpherical(s).add(moonPivot);
+  zoomMoon(0);
+  moonCamera.lookAt(moonPivot);
+}
 
 function initMoonSurface() {
   if (moonScene) return;               // the timer and the idle warm-up both call this
@@ -1223,25 +1243,7 @@ function initMoonSurface() {
        const dx = x - prevX;
        const dy = y - prevY;
 
-       // Use same rotation logic as desktop
-       const rotSpeed = 0.005;
-       const phi = dx * rotSpeed;
-       const theta = dy * rotSpeed;
-       
-       const target = new THREE.Vector3(0, 0, 0);
-       const offset = new THREE.Vector3().subVectors(moonCamera.position, target);
-       const r = offset.length();
-       
-       let sphericalTheta = Math.acos(offset.y / r);
-       let sphericalPhi = Math.atan2(offset.z, offset.x);
-       
-       sphericalPhi -= phi;
-       sphericalTheta = Math.max(0.1, Math.min(Math.PI - 0.1, sphericalTheta - theta));
-       
-       moonCamera.position.x = target.x + r * Math.sin(sphericalTheta) * Math.cos(sphericalPhi);
-       moonCamera.position.y = target.y + r * Math.cos(sphericalTheta);
-       moonCamera.position.z = target.z + r * Math.sin(sphericalTheta) * Math.sin(sphericalPhi);
-       moonCamera.lookAt(target);
+       orbitMoon(dx, dy);
 
        prevX = x;
        prevY = y;
@@ -1293,19 +1295,7 @@ function initMoonSurface() {
     e.preventDefault();
     
     const delta = e.deltaY > 0 ? 0.85 : 1.15; 
-    const direction = new THREE.Vector3();
-    moonCamera.getWorldDirection(direction);
-    
-    moonCamera.position.add(direction.multiplyScalar((delta - 1) * 10));
-    
-    // Clamp camera distance
-    const distance = moonCamera.position.length();
-    if (distance < 3) {
-      moonCamera.position.normalize().multiplyScalar(3);
-    }
-    if (distance > 150) {
-      moonCamera.position.normalize().multiplyScalar(150);
-    }
+  zoomMoon((delta - 1) * 10);
   }, { passive: false });
 }  
 
@@ -1515,7 +1505,8 @@ let panMode = true;
 let animationSpeed = 0.5;
 let cameraFollowTarget = null;
 let moonViperAngle = 0;
-const VIPER_LOOP = 12;   // radius of the lap it drives by itself; moon-view.js frames all of it
+let viperParked = false;   // waits beside, out of the picture, while the lander is the subject
+const VIPER_LOOP = 12;   // radius of the lap it drives by itself; moon-view.js keeps all of it out of the ESA view
 let moonLROAngle = 0;
 let starshipVerticalPos = 0;
 let starshipDirection = 1; // 1 for up, -1 for down
@@ -1570,7 +1561,7 @@ if ((roverPOVMode || viperManualControl) && moonViper) {
 
 // VIPER rover - automatic control only if NOT in POV mode
 if (!viperManualControl && !roverPOVMode) {
-        moonViperAngle += 0.001 * animationSpeed * frames;
+        if (!viperParked) moonViperAngle += 0.001 * animationSpeed * frames;
         moonViper.position.x = Math.cos(moonViperAngle) * VIPER_LOOP;
         moonViper.position.z = Math.sin(moonViperAngle) * VIPER_LOOP;
         moonViper.position.y = MoonMission.heightAt(moonViper.position.x, moonViper.position.z);
@@ -1668,7 +1659,7 @@ if (!viperManualControl && !roverPOVMode) {
       }
       // gentle at both ends, engines lit while it flies
       const lift = starshipVerticalPos / 15, plume = moonStarship.userData.plume;
-      moonStarship.position.y = (moonStarship.userData.baseY || 0) + (document.documentElement.classList.contains('mobile-device') ? 5 : 15) * lift * lift * (3 - 2 * lift); // a phone has no room above for more
+      moonStarship.position.y = (moonStarship.userData.baseY || 0) + STARSHIP_HOP * lift * lift * (3 - 2 * lift);
       if (plume) {
         plume.visible = lift > 0.002;
         plume.material.uniforms.power.value = Math.min(1, lift * 12) * (0.92 + 0.08 * Math.random());
@@ -1978,19 +1969,7 @@ moonCanvas.addEventListener('wheel', e => {
   e.preventDefault();
   
   const delta = e.deltaY > 0 ? 0.85 : 1.15;
-  const direction = new THREE.Vector3();
-  moonCamera.getWorldDirection(direction);
-  
-  moonCamera.position.add(direction.multiplyScalar((delta - 1) * 10));
-  
-  // Clamp camera distance
-  const distance = moonCamera.position.length();
-  if (distance < 3) {
-    moonCamera.position.normalize().multiplyScalar(3);
-  }
-  if (distance > 150) {
-    moonCamera.position.normalize().multiplyScalar(150);
-  }
+  zoomMoon((delta - 1) * 10);
 }, { passive: false });
 
 document.addEventListener('mousemove', e => {
@@ -2022,23 +2001,7 @@ document.addEventListener('mousemove', e => {
       moonCamera.position.add(right);
       moonCamera.position.add(up);
     } else {
-      const phi = dx * rotSpeed;
-      const theta = dy * rotSpeed;
-      
-      const target = new THREE.Vector3(0, 0, 0);
-      const offset = new THREE.Vector3().subVectors(moonCamera.position, target);
-      const r = offset.length();
-      
-      let sphericalTheta = Math.acos(offset.y / r);
-      let sphericalPhi = Math.atan2(offset.z, offset.x);
-      
-      sphericalPhi -= phi;
-      sphericalTheta = Math.max(0.1, Math.min(Math.PI - 0.1, sphericalTheta - theta));
-      
-      moonCamera.position.x = target.x + r * Math.sin(sphericalTheta) * Math.cos(sphericalPhi);
-      moonCamera.position.y = target.y + r * Math.cos(sphericalTheta);
-      moonCamera.position.z = target.z + r * Math.sin(sphericalTheta) * Math.sin(sphericalPhi);
-      moonCamera.lookAt(target);
+      orbitMoon(dx, dy);
     }
     
     prevX = e.clientX;
@@ -2340,9 +2303,9 @@ function zoomToBody(name) {
     return;
   }
 
-  if (name === 'Moon' ) {
-     // every Moon click plays the scene and re-centers on Starship,
-     // even if the surface view is already active
+  if (name === 'Moon' || name === 'Starship') {
+     // both open the surface view; demo/moon-view.js then stands the visitor
+     // in front of the subject, even if the view is already active
      saveSimStateOnce();
      forcePlayFast();
      if (moonScene) frameMoonOverview();
@@ -2554,14 +2517,7 @@ function performZoom(direction) {
   // driving VIPER: + / - move the chase camera in and out (rover-look.js)
   if (roverPOVMode && window.__roverLook) { window.__roverLook.zoom(direction); return; }
   if (moonSurfaceActive) {
-    const dir = new THREE.Vector3(0, 0, 0).sub(moonCamera.position).normalize();
-    moonCamera.position.add(dir.multiplyScalar(direction * 3));
-    const distance = moonCamera.position.length();
-    if (distance < 3) {
-      moonCamera.position.normalize().multiplyScalar(3);
-    } else if (distance > 150) {
-      moonCamera.position.normalize().multiplyScalar(150);
-    }
+    zoomMoon(direction * 3);
   } else {
     __cam.zoomBy(direction > 0 ? 0.94 : 1 / 0.94);   // same zoom as the wheel
   }
@@ -2760,9 +2716,10 @@ function forcePlayFast() {
 // back that VIPER's patrol circle and LRO's passes stay in frame.
 function frameMoonOverview() {
   if (!moonCamera || !moonStarship) return;
+  viperParked = false;
   const sp = moonStarship.position;
   moonCamera.position.set(sp.x + 38, sp.y + 17, sp.z + 46);
-  moonCamera.lookAt(sp.x, sp.y + 6, sp.z);
+  lookOnMoon(sp.x, sp.y + 6, sp.z);
 }
 
 function restoreSimState() {

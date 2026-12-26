@@ -29,7 +29,7 @@ async function phoneLanding(browser) {
   const p = await open(browser, devices['iPhone 13']);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  await p.evaluate(() => zoomToBody('Moon'));
+  await p.evaluate(() => zoomToBody('Starship'));
   await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
   await p.waitForTimeout(1500);
   const seen = await p.evaluate(() => {
@@ -40,9 +40,9 @@ async function phoneLanding(browser) {
     const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0);
     const foot = moonStarship.getWorldPosition(new THREE.Vector3()), nose = foot.clone().setY(new THREE.Box3().setFromObject(moonStarship).max.y - hop);
     foot.y -= hop;
-    return { top: help.offsetTop + help.offsetHeight, bottom: dock.offsetTop, width: left.clientWidth, starship: px(foot), nose: px(nose), viper: at(moonViper), earth: at(moonEarth) };
+    return { top: help.offsetTop + help.offsetHeight, bottom: dock.offsetTop, width: left.clientWidth, starship: px(foot), nose: px(nose) };
   });
-  for (const [x, y] of [seen.starship, seen.nose, seen.viper, seen.earth])
+  for (const [x, y] of [seen.starship, seen.nose])
     assert.ok(x > 0 && x < seen.width && y > seen.top && y < seen.bottom, 'landing is clear of the buttons: ' + JSON.stringify(seen));
   // the real lander is about 52 m tall and 9 m wide
   const slim = await p.evaluate(() => { const s = new THREE.Box3().setFromObject(moonStarship.getObjectByName('hull')).getSize(new THREE.Vector3()); return s.y / s.x; });
@@ -59,7 +59,7 @@ async function desktopLanding(browser) {
   const p = await open(browser, { viewport: { width: 1440, height: 900 } });
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  await p.evaluate(() => zoomToBody('Moon'));
+  await p.evaluate(() => zoomToBody('Starship'));
   await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
   await p.waitForTimeout(1500);
   const seen = await p.evaluate(() => {
@@ -70,10 +70,43 @@ async function desktopLanding(browser) {
       xs.push(Math.round((new THREE.Vector3(x, y, z).project(moonCamera).x + 1) / 2 * left.clientWidth));
     const bare = [];
     moonViper.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.geometry.attributes.color) bare.push(o.type + (o.isInstancedMesh ? ' instanced' : '')); });
-    return { from: Math.min(...xs), to: Math.max(...xs), free: left.clientWidth - coveredWidth(), bare };
+    const blue = [];
+    moonStarship.traverse(o => { if (o.isMesh && o.material.color && (o.material.emissive && o.material.emissive.b > 0.05 || o.material.color.b > o.material.color.r + 0.1)) blue.push(o.material.color.getHexString()); });
+    return { blue, from: Math.min(...xs), to: Math.max(...xs), free: left.clientWidth - coveredWidth(), bare };
   });
   assert.ok(seen.from >= 24 && seen.to <= seen.free - 24, 'whole lander stands clear of the edges: ' + JSON.stringify(seen));
+  assert.deepEqual(seen.blue, [], 'the panels around the lander are black, not blue');
   assert.deepEqual(seen.bare, [], 'every dusted rover part has its colours');
+  assert.deepEqual([...new Set(p.errors)], [], 'no script error on the Moon');
+  await p.close();
+}
+
+// ISU opens on the ground in front of the lander, ESA in front of a big rock
+// with neither the lander nor VIPER anywhere on its lap in the picture.
+async function moonSubjects(browser, opts) {
+  const p = await open(browser, opts);
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  for (const id of ['isu', 'esa', 'isu']) {
+    await p.evaluate(id => showDetail(PUBS.find(x => x.id === id)), id);
+    await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
+    await p.waitForTimeout(1200);
+    const s = await p.evaluate(() => {
+      const w = leftPanel.clientWidth, free = w - coveredWidth(), c = moonCamera.position;
+      const seen = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(moonCamera), px = (v.x + 1) / 2 * w; return v.z < 1 && Math.abs(v.y) < 1 && px > 0 && px < free; };
+      const spots = viperParked ? [moonViperAngle] : [...Array(24)].map((_, i) => i * Math.PI / 12);
+      const lap = spots.filter(a => { const x = Math.cos(a) * VIPER_LOOP, z = Math.sin(a) * VIPER_LOOP; return seen(x, MoonMission.heightAt(x, z) + 1, z); }).length;
+      const foot = moonStarship.userData.baseY, hls = [1, 8, 15].filter(y => seen(-15, foot + y, -20)).length;
+      const near = MoonMission.boulders.filter(b => b.r > 1.5 && Math.hypot(b.x - c.x, b.z - c.z) < b.r * 5 && seen(b.x, MoonMission.heightAt(b.x, b.z) + b.r * 0.4, b.z)).length;
+      return { eye: c.y - MoonMission.heightAt(c.x, c.z), lap, hls, near };
+    });
+    assert.ok(s.eye > 1 && s.eye < 4, id + ' is seen standing on the ground: ' + JSON.stringify(s));
+    assert.equal(s.lap, 0, id + ': VIPER stays out of the picture');
+    if (id === 'isu') assert.equal(s.hls, 3, 'the lander is in the picture: ' + JSON.stringify(s));
+    else assert.ok(s.hls === 0 && s.near > 0, 'a big rock, no lander: ' + JSON.stringify(s));
+  }
+  // turning around the subject never goes under the ground
+  assert.ok(await p.evaluate(() => { for (let i = 0; i < 40; i++) orbitMoon(30, -40); const c = moonCamera.position; return c.y > MoonMission.heightAt(c.x, c.z); }), 'the camera stays above the ground');
   assert.deepEqual([...new Set(p.errors)], [], 'no script error on the Moon');
   await p.close();
 }
@@ -322,13 +355,6 @@ async function nothingUnderThePanel(browser, width, height) {
   await p.waitForFunction(() => !!moonViper, null, { timeout: 15000 });
   await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
   await p.waitForTimeout(1500);
-  const landed = await p.evaluate(() => {
-    const free = document.querySelector('.right').getBoundingClientRect().left, w = document.getElementById('leftPanel').clientWidth;
-    const at = o => Math.round((o.getWorldPosition(new THREE.Vector3()).project(moonCamera).x + 1) / 2 * w);
-    return { free, starship: at(moonStarship), viper: at(moonViper), earth: at(moonEarth), lap: [0, 1, 2, 3].map(i => at({ getWorldPosition: v => v.set(Math.cos(i * Math.PI / 2) * VIPER_LOOP, 0, Math.sin(i * Math.PI / 2) * VIPER_LOOP) })) };
-  });
-  for (const x of [landed.starship, landed.viper, landed.earth, ...landed.lap])
-    assert.ok(x > 20 && x < landed.free - 20, 'landing shows Starship, Earth and the whole VIPER lap: ' + JSON.stringify(landed));
   await p.evaluate(() => enterRoverMode());
   // no arrow buttons here: a computer drives with the keyboard
   await clear('driving VIPER', ['#btnReset', '#missionHud', '#missionExit']);
@@ -557,10 +583,22 @@ async function moonClicks(browser, opts) {
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
   await p.waitForFunction(() => !!moonViper, null, { timeout: 15000 });
-  await p.evaluate(() => zoomToBody('Moon'));
+  await p.evaluate(() => { zoomToBody('Moon'); frameMoonOverview(); });
   await p.waitForTimeout(2500);
   // LRO is a few pixels wide and moving: a near click is enough
-  await p.evaluate(() => { animationSpeed = 0; moonLROAngle = 5.6; });   // held still, clear of the panel
+  // the angle at which something on a circle is clear of the panel and of the buttons
+  const clearSpot = (radius, y) => p.evaluate(([radius, y]) => {
+    animationSpeed = 0;   // held still
+    const free = leftPanel.clientWidth - coveredWidth(), v = new THREE.Vector3();
+    for (let a = 0; a < 6.3; a += 0.1) {
+      v.set(Math.cos(a) * radius, y, Math.sin(a) * radius).project(moonCamera);
+      const x = (v.x + 1) / 2 * leftPanel.clientWidth;
+      if (v.z < 1 && x > 60 && x < free - 80 && v.y < 0.6 && v.y > -0.78) return a;
+    }
+  }, [radius, y]);
+  const lro = await clearSpot(35, 20);
+  assert.ok(lro !== undefined, 'LRO crosses the picture');
+  await p.evaluate(a => { moonLROAngle = a; }, lro);
   await p.waitForTimeout(300);
   const near = await p.evaluate(() => {
     const r = document.getElementById('moonSurface').getBoundingClientRect(), v = moonLRO.getWorldPosition(new THREE.Vector3()).project(moonCamera);
@@ -572,7 +610,11 @@ async function moonClicks(browser, opts) {
   // LRO is shown close up, in space: back to the Moon for the rover
   await p.evaluate(() => hideDetail());
   await p.waitForSelector('#detailView.active', { state: 'detached' });
-  await p.evaluate(() => zoomToBody('Moon'));
+  await p.evaluate(() => { zoomToBody('Moon'); frameMoonOverview(); moonCamera.position.set(0, 25, 45); lookOnMoon(0, 0, 0); });   // turned to the rover's lap
+  await p.waitForTimeout(300);
+  const spot = await clearSpot(12, 0);
+  assert.ok(spot !== undefined, 'VIPER crosses the picture');
+  await p.evaluate(a => { moonViperAngle = a; }, spot);
   await p.waitForTimeout(1500);
   const at = await p.evaluate(() => {
     const r = document.getElementById('moonSurface').getBoundingClientRect(), ray = new THREE.Raycaster();
@@ -844,6 +886,7 @@ async function matteSun(browser) {
         const i = (y * 600 + x) * 4, r = Math.hypot(x - X, y - Y) / at.px, l = (d[i] + d[i + 1] + d[i + 2]) / 3;
         if (r < 0.95) { disc++; light += l; if (Math.min(d[i], d[i + 1], d[i + 2]) > 225) white++; }
         if (r > 1.03 && r < 1.35) limb += l;
+        if (r > 1.04 && r < 1.12) { ring += l; ringN++; }
         if (r > 1.7 && r < 4) outside += l;
         if (Math.abs(x - X) > 150) {
           const k = Math.abs(y - Y) < 2 ? 'on' : Math.abs(Math.abs(y - Y) - 25) < 4 ? 'off' : null;
@@ -866,8 +909,18 @@ async function matteSun(browser) {
   // between two eruptions nothing burns round the disc (the owner's wish, 26/12)
   assert(quiet.ring < 62, `no ring of fire: ${quiet.ring.toFixed(1)}`);
   assert(burst.limb > quiet.limb * 1.03, `an eruption leaves the Sun: ${quiet.limb | 0} -> ${burst.limb | 0}`);
-  const late = await look(160, 0.8);
+  const late = await look(160, 0.5);
   for (const b of [burst, late]) assert(b.outside < quiet.outside * 1.05, `and stays small beside it: ${quiet.outside | 0} -> ${b.outside | 0}`);
+  // one every two or three seconds, whatever the speed of time
+  const starts = await p.evaluate(() => new Promise(done => {
+    animationSpeed = 6; SunActivity.erupt(0.01);
+    const t0 = performance.now(), at = []; let was = 1;
+    (function look() {
+      const p = SunActivity.phase; if (was < 0 && p >= 0) at.push(performance.now() - t0); was = p;
+      performance.now() - t0 < 9000 ? requestAnimationFrame(look) : done(at);
+    })();
+  }));
+  assert(starts.length >= 2 && starts[1] - starts[0] > 1900 && starts[1] - starts[0] < 4000, `eruptions at ${starts.map(Math.round)} ms`);
   assert(!p.errors.length, p.errors.join('\n'));
   await p.context().close();
 }
@@ -888,7 +941,6 @@ async function speedMenu(browser) {
   assert.ok(m.off < 1.5, 'menu centred on its button: ' + m.off);
   assert.ok(m.radius >= 20, 'menu as round as the bar: ' + m.radius);
   assert.strictEqual(m.on, '2x', 'current speed is marked');
-        if (r > 1.04 && r < 1.12) { ring += l; ringN++; }
   assert.deepStrictEqual(p.errors, []);
   await p.close();
 }
@@ -911,16 +963,6 @@ async function movableBar(browser) {
   };
   await drag(1200, 5);
   await inside('.controls', 'bar in the top right corner');
-  // one every two or three seconds, whatever the speed of time
-  const starts = await p.evaluate(() => new Promise(done => {
-    animationSpeed = 6; SunActivity.erupt(0.01);
-    const t0 = performance.now(), at = []; let was = 1;
-    (function look() {
-      const p = SunActivity.phase; if (was < 0 && p >= 0) at.push(performance.now() - t0); was = p;
-      performance.now() - t0 < 9000 ? requestAnimationFrame(look) : done(at);
-    })();
-  }));
-  assert(starts.length >= 2 && starts[1] - starts[0] > 1900 && starts[1] - starts[0] < 4000, `eruptions at ${starts.map(Math.round)} ms`);
   assert.ok((await box('.controls')).y < 250, 'bar went up');
   await p.click('#btnSpeed');
   await inside('#speedDropdown', 'speed menu near the top');
@@ -1052,6 +1094,9 @@ async function steadyPicture(browser) {
     'desktop visit': () => visit(browser, { viewport: { width: 1440, height: 900 } }, false),
     'phone visit': () => visit(browser, devices['iPhone 13'], true),
     'desktop landing beside the projects': () => desktopLanding(browser),
+    'ISU and ESA on the ground': () => moonSubjects(browser, { viewport: { width: 1440, height: 900 } }),
+    'ISU and ESA on the ground, wide': () => moonSubjects(browser, { viewport: { width: 1920, height: 1000 } }),
+    'ISU and ESA on the ground, phone': () => moonSubjects(browser, devices['iPhone 13']),
     'phone landing clear of the buttons': () => phoneLanding(browser),
     'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),

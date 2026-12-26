@@ -65,138 +65,53 @@
     moonSun = g;
   }
 
-  // 3. Restrict what can be picked. app.js builds its own clickable list per
-  //    click; rather than patch three call sites, hide anything that should
-  //    not be selectable from the raycaster entirely.
-  // 3. Frame the site with Earth BEHIND it. Not a zoom onto Earth — the
-  //    surface hardware stays the subject in the foreground, and Earth hangs
-  //    in the sky behind, which is what makes the shot read as "the Moon".
-  //    So: stand on the far side of the objects from Earth and look past
-  //    them toward it.
-  function frameWithEarthBehind() {
-    if (typeof moonEarth === 'undefined' || !moonEarth ||
-        typeof moonCamera === 'undefined' || !moonCamera) return false;
+  // 3. Two places to stand, both on the ground at a person's eye height.
+  //    HLS project: in front of the lander. ESA project: in front of a big
+  //    rock, with neither the lander nor any point of VIPER's lap in view.
+  const EYE = 2.4;
+  const standAt = (x, z) => moonCamera.position.set(x, MoonMission.heightAt(x, z) + EYE, z);
 
-    const earth = moonEarth.getWorldPosition(new THREE.Vector3());
+  function standByLander() {
+    const box = new THREE.Box3().setFromObject(moonStarship.getObjectByName('hull'));
+    const foot = moonStarship.userData.baseY, tall = box.max.y - box.min.y + STARSHIP_HOP;
+    // Fill the band left free between the top buttons and the toolbar (phone).
+    // With a project open it is a sliver: half the height at least, or the
+    // lander is a speck.
+    const help = document.querySelector('.m-help'), dock = document.querySelector('.m-dock'), h = leftPanel.clientHeight;
+    const phone = help && help.offsetHeight, top = phone ? help.offsetTop + help.offsetHeight : 0, low = phone ? dock.offsetTop : h;
+    const half = Math.tan(moonCamera.fov * Math.PI / 360);
+    const back = tall / 2 / (0.8 * Math.max(0.5, (low - top) / h) * half);
+    // On the Sun's side, with the Earth in the sky. VIPER would cross the edge
+    // of a wide picture: it waits on the part of its lap furthest from it.
+    standAt(moonStarship.position.x + Math.cos(1.9) * back, moonStarship.position.z + Math.sin(1.9) * back);
+    viperParked = true;
+    moonViperAngle = Math.PI / 2;
+    lookOnMoon(moonStarship.position.x, foot + tall / 2 - (1 - (top + low) / h) * half * back, moonStarship.position.z);
+  }
 
-    // Anchor on the hardware that is actually ON the ground. LRO orbits 30
-    // units overhead, and including it in the centroid dragged the standpoint
-    // off the surface cluster entirely — Starship ended up 53° out of frame.
-    // VIPER counts as its whole lap, not where it happens to be: framed on
-    // the spot, it drove out of the shot or into the lens seconds later.
-    const pts = [new THREE.Vector3(0, MoonMission.heightAt(0, 0), 0)], lap = [], tall = MoonMission.boulders.filter(b => b.r > 1);
-    const ship = [];
-    if (typeof moonStarship !== 'undefined' && moonStarship) {
-      // It hops up and down: frame it standing, whatever the moment of arrival.
-      const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0);
-      const foot = moonStarship.getWorldPosition(new THREE.Vector3());
-      // its full width too, legs included, or it ends up against the edge
-      const box = new THREE.Box3().setFromObject(moonStarship);
-      foot.y -= hop;
-      for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, box.max.z])
-        for (const y of [foot.y, box.max.y - hop]) ship.push(new THREE.Vector3(x, y, z));
-      pts.push(foot);
-    }
-    for (let i = 0; i < 8; i++) {
-      const x = Math.cos(i * Math.PI / 4) * VIPER_LOOP, z = Math.sin(i * Math.PI / 4) * VIPER_LOOP;
-      lap.push(new THREE.Vector3(x, MoonMission.heightAt(x, z), z));
-    }
-    const site = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
-
-    // horizontal direction from the site toward Earth
-    const toEarth = earth.clone().sub(site); toEarth.y = 0; toEarth.normalize();
-
-    // The hardware is spread ~50 units across, and the left panel is taller
-    // than it is wide, so the horizontal field is the binding constraint.
-    // At BACK=62 only VIPER stayed in frame; this pulls back far enough to
-    // hold all three with Earth still in the sky behind them.
-    // STANDING ON THE SURFACE, not surveying it from above. The previous
-    // pose looked down from ~90 units up, which reads as a map. Eye height
-    // with a level horizon is what makes it feel like being there: the
-    // regolith fills the lower half, the hardware stands on the horizon line,
-    // and Earth hangs in the black above it.
-    const EYE = 2.4;                       // a person's eye height
-    const surfaceY = (typeof MoonMission !== 'undefined' && MoonMission.heightAt)
-      ? MoonMission.heightAt(site.x, site.z) : site.y;
-
-    // Must be in frame: the surface hardware and Earth. LRO is a bonus —
-    // requiring it too over-constrains a portrait frame.
-    const targets = pts.concat(ship, lap, [earth]);
-    const probe = moonCamera.clone();
-
-    const RIGHT = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toEarth).normalize();
-
-    function poseFor(back, lat, tilt) {
-      // Stand back from the hardware and OFF to one side. Directly behind it
-      // would line the Starship up in front of Earth and hide it; stepping
-      // sideways puts the hardware on one edge with Earth clear in the sky.
-      const pos = site.clone().addScaledVector(toEarth, -back).addScaledVector(RIGHT, lat);
-      pos.y = ((typeof MoonMission !== 'undefined' && MoonMission.heightAt)
-        ? MoonMission.heightAt(pos.x, pos.z) : surfaceY) + EYE;
-      // Aim level toward Earth, tilted only slightly, so the horizon sits low
-      // and most of the frame is sky — the view from standing there.
-      const dirE = earth.clone().sub(pos).normalize();
-      const flat = new THREE.Vector3(dirE.x, 0, dirE.z).normalize();
-      const right = new THREE.Vector3().crossVectors(flat, new THREE.Vector3(0, 1, 0)).normalize();
-      const aimDir = flat.clone().applyAxisAngle(right, -tilt);   // +θ tilts up
-      return { pos, aim: pos.clone().addScaledVector(aimDir, 150) };
-    }
-
-    // share of the width behind the reading panel: only the rest is "in frame"
-    const hid = coveredWidth() / leftPanel.clientWidth;
-    // and, on a phone, only the band between the top buttons and the toolbar
-    const help = document.querySelector('.m-help'), dock = document.querySelector('.m-dock');
-    const high = help && help.offsetHeight ? 1 - 2 * (help.offsetTop + help.offsetHeight) / leftPanel.clientHeight : 1;
-    const low = dock && dock.offsetHeight ? 1 - 2 * dock.offsetTop / leftPanel.clientHeight : -1;
-    const mid = (high + low) / 2, half = (high - low) / 2;
-
-    function score(p) {
-      probe.position.copy(p.pos);
-      probe.lookAt(p.aim);
-      probe.updateMatrixWorld(true);
-      let worst = 0;
-      for (const t of targets) {
-        const q = t.clone().project(probe);
-        if (q.z > 1) return Infinity;
-        worst = Math.max(worst, Math.abs(q.x + hid) / (1 - hid), Math.abs(q.y - mid) / half);
-      }
-      // Eye height is low: a boulder taller than a person hides the rover.
-      const blocked = lap.filter(t => tall.some(b => {
-        const dx = t.x - p.pos.x, dz = t.z - p.pos.z;
-        const k = Math.max(0, Math.min(1, ((b.x - p.pos.x) * dx + (b.z - p.pos.z) * dz) / (dx * dx + dz * dz)));
-        return Math.hypot(p.pos.x + k * dx - b.x, p.pos.z + k * dz - b.z) < b.r;
-      })).length;
-      // Passing behind a rock for a quarter of the lap is fine: demanding a
-      // clear view all along pushes the camera back until everything is a speck.
-      return worst + Math.max(0, blocked - 2);   // < 1 means everything is in frame
-    }
-
-    // Closest acceptable pose, not the best-scoring one: scoring on smallest
-    // deviation rewards backing away until the hardware is specks.
-    const FIT = 0.85;
-    let best = null, fallback = null, fallbackScore = Infinity;
-    outer:
-    for (let back = 26; back <= 150; back += 4) {
-      for (let lat = -60; lat <= 60; lat += 6) {
-        for (let tiltDeg = -12; tiltDeg <= 8; tiltDeg += 2) {
-          const p = poseFor(back, lat, tiltDeg * Math.PI / 180);
-          const s = score(p);
-          if (s < fallbackScore) { fallbackScore = s; fallback = p; }
-          if (s < FIT) { best = p; break outer; }
-        }
+  // The biggest rock with a clear view, lit from the side so it has relief, and nothing man-made
+  // within 50 degrees of the line of sight. The ground never changes: look once.
+  let rock = null;
+  function findRock() {
+    const side = Math.atan2(150, 130) + 0.8, away = 50 * Math.PI / 180;
+    const gear = [moonStarship.position];
+    for (let i = 0; i < 16; i++) gear.push({ x: Math.cos(i * Math.PI / 8) * VIPER_LOOP, z: Math.sin(i * Math.PI / 8) * VIPER_LOOP });
+    const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    for (const b of MoonMission.boulders.slice().sort((p, q) => q.r - p.r)) {
+      for (let i = 0; i < 17; i++) {
+        const a = side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.1, back = b.r * 3.5;
+        const x = b.x + Math.cos(a) * back, z = b.z + Math.sin(a) * back;
+        if (gear.some(g => turn(Math.atan2(g.z - z, g.x - x), a + Math.PI) < away)) continue;
+        if (MoonMission.boulders.some(o => o !== b && Math.hypot(o.x - (x + b.x) / 2, o.z - (z + b.z) / 2) < o.r + back / 2)) continue;
+        return { b, x, z };
       }
     }
-    best = best || fallback;
-    if (!best) return false;
-    const want = best.pos, aim = best.aim;
-
-    // Cut straight to the final pose — no lerp. app.js sets its own overview
-    // framing synchronously on entry, so animating from it showed TWO moon
-    // views: the overview, then a slide to this one. Snapping means the
-    // visitor only ever sees the standing view.
-    moonCamera.position.copy(want);
-    moonCamera.lookAt(aim);
-    return true;
+  }
+  function standByRock() {
+    rock = rock || findRock();
+    viperParked = false;
+    standAt(rock.x, rock.z);
+    lookOnMoon(rock.b.x, MoonMission.heightAt(rock.b.x, rock.b.z) + rock.b.r * 0.4, rock.b.z);
   }
 
   // ---- warm the Moon scene ---------------------------------------------
@@ -234,10 +149,9 @@
   if (typeof rawZoom === 'function') {
     window.zoomToBody = function (name) {
       const r = rawZoom.apply(this, arguments);
-      if (name === 'Moon') {
-        if (window.__objReadout) window.__objReadout.setInfo(false, { silent: true });
+      if (name === 'Moon' || name === 'Starship') {
         restrict();
-        frameWithEarthBehind();
+        (name === 'Moon' ? standByRock : standByLander)();
       }
       return r;
     };
@@ -251,13 +165,11 @@
     wasOnMoon = on;
     if (!on) return;
     if (window.__objReadout) window.__objReadout.setInfo(false, { silent: true });
-    // Same frame if the scene is already built (initMoonSurface runs
-    // synchronously), so the overview pose is never rendered. The retry
-    // covers the very first entry, where the scene is created on the way in.
-    if (!frameWithEarthBehind()) setTimeout(() => { restrict(); frameWithEarthBehind(); }, 60);
-    else restrict();
+    restrict();
   })();
 
+  // app.js builds its own list of clickable objects per click; rather than
+  // patch three call sites, untag what must not be picked.
   function restrict() {
     if (typeof moonScene === 'undefined' || !moonScene) return;
     ensureSun();

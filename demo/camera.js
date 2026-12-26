@@ -574,7 +574,6 @@
   // Starship, VIPER and LRO have their own presence on the Moon surface.
   // LRO is shown from outside, in the solar-system view — it is the map's
   // handle on the Lunar Foundation Model, not a thing you stand next to.
-  const ON_SURFACE = { Starship: 1, VIPER: 1 };
 
   // The same teardown app.js performs when you tap Earth in the Moon sky.
   // app.js has no callable helper for it, so it is spelled out here rather
@@ -590,14 +589,13 @@
   const rawZoom = window.zoomToBody;
   if (typeof rawZoom === 'function') {
     window.zoomToBody = function (name) {
-      if (name === 'Moon' || name === 'VIPER') return rawZoom.call(this, name);
+      if (name === 'Moon' || name === 'Starship' || name === 'VIPER') return rawZoom.call(this, name);
       // Anything that is not ON the surface has to leave the surface view
       // first. Without this, one visit to the Moon or VIPER left
       // moonSurfaceActive true and every later publication fell through to
       // rawZoom, so the main map never moved again — Sun, Mars and Earth all
       // looked broken until a reload, and the moon canvas stayed on top.
       if (typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive) {
-        if (ON_SURFACE[name]) return rawZoom.call(this, name);
         exitSurface();
       }
       // Hold the scene still on the hero view. heroPose puts the camera on the
