@@ -125,8 +125,8 @@ const PUBS = [
     steps: [
       ["images/swot-step1.webp", "The satellite", "SWOT measures the height of the ocean surface from orbit."],
       ["images/swot-step2.webp", "The images", "Internal waves leave faint curved lines in the images of the ocean surface."],
-      ["images/swot-step3.webp", "The detections", "The pipeline marks in red the areas where it finds solitons."],
-      ["images/swot-step4.webp", "The world map", "Each dot is a place where solitons were detected."],
+      ["images/swot-step3.webp", "The detections", "Each swath is cut into squares. In red, the squares where the pipeline detected solitons."],
+      ["images/swot-step4.webp", "The world map", "Each dot is an automatic detection by our algorithm."],
     ]
   },
   { 
