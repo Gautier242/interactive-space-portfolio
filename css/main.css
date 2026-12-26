@@ -564,7 +564,6 @@ a:hover {
   height: auto;
   object-fit: contain;
   display: block;
-  cursor: zoom-in;
 }
 .detail-info {
   min-width: 0;
@@ -1292,7 +1291,7 @@ html:not(.mobile-device) .header .links a.portfolio-cta:hover { background: rgba
 /* "In the press" on the lunar base project. Two screenshots that were
    rendering ~800 px wide, taller than the window. They sit side by side now,
    sized off the viewport height so they stay a thumbnail on any screen, and
-   each opens full size in a new tab (same pattern as the figure, figure.js).
+   each opens full size in a new tab (see the links in app.js).
    The caption is held to its image's width by the width:0/min-width trick. */
 .press-row { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0 16px; }
 .press-fig { display: inline-flex; flex-direction: column; }

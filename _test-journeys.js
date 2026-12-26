@@ -595,88 +595,7 @@ async function moonClicks(browser, opts) {
   await p.context().close();
 }
 
-// a figure told in steps: it plays by itself, and one press puts the reader in charge
-async function figureSteps(browser, opts) {
-  const p = await open(browser, opts);
-  await p.click('.wel-go');
-  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
-  const now = () => p.evaluate(() => ({
-    img: document.getElementById('detailImg').src.split('/').pop(),
-    full: document.getElementById('figFull').href.split('/').pop(),
-    on: [...document.querySelectorAll('#figSteps [aria-pressed]')].map(b => b.getAttribute('aria-pressed')).indexOf('true'),
-    text: (document.querySelector('#figSteps p') || {}).textContent }));
-  await p.evaluate(() => openProjectById('swot'));
-  await p.waitForSelector('#figSteps [aria-pressed]');
-  const first = await now();
-  assert.strictEqual(first.on, 0, 'opens on the first step');
-  assert.ok(await p.evaluate(() => document.querySelector('#figSteps p').getBoundingClientRect().bottom < document.getElementById('detailImg').getBoundingClientRect().top + 2), 'the sentence comes before its picture');
-  assert.ok(await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }), was = [moonSurfaceActive, moonViper, roverBoost];
-    moonSurfaceActive = true; moonViper = moonViper || {}; document.querySelector('#figSteps .play').dispatchEvent(e);
-    [moonSurfaceActive, moonViper, roverBoost] = was; return !e.defaultPrevented; }), 'Space presses the button, not the rover');
-  await p.waitForFunction(() => document.querySelectorAll('#figSteps [aria-pressed]')[1].getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
-  const seen = new Set();
-  const steps = p.locator('#figSteps [aria-pressed]');
-  assert.strictEqual(await steps.count(), 4);
-  for (let i = 3; i >= 0; i--) {
-    await steps.nth(i).click();
-    await p.waitForFunction(n => document.getElementById('detailImg').src.endsWith(PUBS.find(x => x.id === 'swot').steps[n][0]), i);
-    const s = await now();
-    assert.strictEqual(s.on, i);
-    assert.strictEqual(s.full, s.img, 'the full size link follows the step');
-    assert.ok(s.text.length > 20, 'a sentence says what the step shows');
-    seen.add(s.img + s.text);
-    const h = await steps.nth(i).evaluate(b => b.getBoundingClientRect().height);
-    assert.ok(h >= 32, 'step button easy to press: ' + h);
-    await p.waitForTimeout(700);
-    const cut = await p.evaluate(() => document.getElementById('detailImg').getBoundingClientRect().bottom - Math.min(innerHeight, document.getElementById('detailView').getBoundingClientRect().bottom));
-    assert.ok(cut <= 1, 'the chosen picture is in view, cut by ' + cut);
-  }
-  assert.strictEqual(seen.size, 4, 'four pictures, four sentences');
-  await p.waitForTimeout(6500);
-  assert.strictEqual((await now()).on, 0, 'a chosen step stays');
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by day');
-  await p.click('.read-mode');
-  await p.waitForTimeout(400);
-  assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable by night');
-  await p.click('#figSteps .play');
-  await p.waitForFunction(() => document.querySelectorAll('#figSteps [aria-pressed]')[1].getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
-  await p.click('#figSteps .play');
-  await p.waitForTimeout(6500);
-  assert.strictEqual((await now()).on, 1, 'pause holds the step');
-  // leaving while it plays: the next project keeps its own figure
-  await p.click('#figSteps .play');
-  await p.evaluate(() => openProjectById('hwo'));
-  await p.waitForTimeout(6500);
-  const other = await now();
-  assert.match(other.img, /^hwo/); assert.match(other.full, /^hwo/);
-  assert.ok(!await p.isVisible('#figSteps'), 'no steps on a single figure');
-  // reduced motion: nothing moves until asked
-  await p.emulateMedia({ reducedMotion: 'reduce' });
-  await p.evaluate(() => openProjectById('swot'));
-  await p.waitForTimeout(6500);
-  assert.strictEqual((await now()).on, 0, 'still with reduced motion');
-  assert.deepStrictEqual(p.errors, []);
-  await p.context().close();
-}
-
-// every picture of a story loads, and all share one size so the page never jumps
-async function stepPictures(browser) {
-  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
-  const told = await p.evaluate(() => Promise.all(PUBS.filter(x => x.steps).map(async x => ({ id: x.id,
-    says: x.steps.map(s => s[2]),
-    sizes: await Promise.all(x.steps.map(s => new Promise(ok => { const i = new Image();
-      i.onload = () => ok(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => ok('missing ' + s[0]); i.src = s[0]; }))) }))));
-  assert.deepStrictEqual(told.map(t => t.id).sort(), ['isu', 'lunarfm', 'megsai', 'rover', 'sunerfs', 'swot']);
-  for (const t of told) {
-    assert.strictEqual(new Set(t.sizes).size, 1, t.id + ': ' + t.sizes);
-    assert.match(t.sizes[0], /^\d+x\d+$/, t.id);
-    for (const s of t.says) assert.ok(s.length > 20 && s.length <= 130, t.id + ', sentence length: ' + s);
-  }
-  assert.deepStrictEqual(p.errors, []);
-  await p.context().close();
-}
-
-// a project opens on its detailed text, beside the figure, without repeating the list
+// a project opens on its summary, then its detailed text beside the owner's own figure
 async function shortText(browser, opts) {
   const p = await open(browser, opts), phone = !!(opts && opts.isMobile);
   await p.click('.wel-go');
@@ -698,22 +617,21 @@ async function shortText(browser, opts) {
       const box = document.createElement('div'); box.innerHTML = x.extendedDesc;
       const text = $('detailDesc').getBoundingClientRect(), fig = $('detailImg').getBoundingClientRect(), c = document.querySelector('.detail-content');
       return { id, long: box.textContent.split(/\s+/).length > 90, whole: flat($('detailDesc').textContent).endsWith(flat(box.textContent)),
-        repeated: !!$('detailLead').offsetHeight, heads: $('detailDesc').querySelectorAll('h4').length,
+        lead: $('detailLead').offsetHeight > 0 && $('detailLead').innerHTML === new DOMParser().parseFromString(x.summary, 'text/html').body.innerHTML,
+        first: $('detailLead').getBoundingClientRect().bottom <= Math.min(fig.top, text.top),
+        own: $('detailImg').src.endsWith(x.imgAnimated || '') && $('detailImg').src.includes((x.imgAnimated || x.img).replace(/.*\/|(-1000)?\.webp/g, '')), heads: $('detailDesc').querySelectorAll('h4').length,
         beside: text.left >= fig.right && text.top < innerHeight / 2,
-        vague: x.links.filter(l => /^https:\/\/(www\.nasa\.gov|fdl\.ai)\/$/.test(l.u) && !/website/i.test(linkLabel(l))).length,
         wide: c.scrollWidth - c.clientWidth };
     }, id));
   }
   assert.strictEqual(all.length, 9);
-  assert.deepStrictEqual(all.filter(x => !x.long || !x.whole || x.repeated || x.heads || (!phone && !x.beside) || x.vague || x.wide > 1), [], 'every project: whole text, once, beside its figure');
-  assert.ok(await p.evaluate(() => document.getElementById('figFull').getBoundingClientRect().top >= document.getElementById('detailImg').getBoundingClientRect().bottom), 'its link sits under the figure');
-  assert.match(await p.evaluate(() => document.getElementById('figFull').href), /\.webp$/, 'the full size figure keeps its link');
+  assert.deepStrictEqual(all.filter(x => !x.long || !x.whole || !x.lead || !x.first || !x.own || x.heads || (!phone && !x.beside) || x.wide > 1), [], 'every project: summary, then the whole text beside its figure');
+  assert.strictEqual(await p.evaluate(() => PUBS.find(x => x.id === 'swot').imgAnimated), 'images/swot.webp', 'SWOT keeps its animation');
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable as it opens');
   await p.click('.read-mode');
   await p.waitForTimeout(400);
   assert.deepStrictEqual(await p.evaluate(weakText, '.detail-view'), [], 'readable in the other mode');
   await p.evaluate(() => showAbout());
-  assert.ok(!await p.isVisible('#figFull'), 'no figure link under the portrait');
   assert.ok(await p.evaluate(() => document.querySelector('.detail-content').innerText.length > 300), 'About keeps its text');
   assert.deepStrictEqual(p.errors, []);
   await p.context().close();
@@ -1154,9 +1072,6 @@ async function steadyPicture(browser) {
     'clicks on the Moon': () => moonClicks(browser, { viewport: { width: 1440, height: 900 } }),
     'short text': () => shortText(browser, { viewport: { width: 1440, height: 900 } }),
     'short text, phone': () => shortText(browser, devices['iPhone 13']),
-    'figure steps': () => figureSteps(browser, { viewport: { width: 1440, height: 900 } }),
-    'figure steps, phone': () => figureSteps(browser, devices['iPhone 13']),
-    'step pictures': () => stepPictures(browser),
     'day and night, phone': () => dayAndNight(browser, devices['iPhone 13']),
     'shared project links': () => deepLinks(browser, IDS),
   };
