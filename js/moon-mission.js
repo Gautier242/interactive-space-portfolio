@@ -21,7 +21,7 @@
     var h = (ix * 374761393 + iz * 668265263) | 0;
     h = (h ^ (h >> 13)) | 0;
     h = (h * 1274126177) | 0;
-    return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+    return ((h ^ (h >> 16)) >>> 0) / 2147483648;      // the xor always clears the top bit
   }
   function vnoise(x, z) {
     var ix = Math.floor(x), iz = Math.floor(z);
@@ -29,7 +29,7 @@
     var ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
     var a = hash2(ix, iz), b = hash2(ix + 1, iz);
     var c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
-    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    return 0.5 * (a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz);   // 0 to 0.5: the hills are tuned for it
   }
   function fbm2(x, z) {
     var v = 0, amp = 0.5, f = 1;
@@ -44,9 +44,9 @@
   var CRATERS = [];
   (function () {
     for (var i = 0; i < 26; i++) {
-      var r1 = hash2(i * 7 + 1, i * 13 + 5);
-      var r2 = hash2(i * 11 + 3, i * 5 + 9);
-      var r3 = hash2(i * 17 + 7, i * 3 + 2);
+      var r1 = 0.5 * hash2(i * 7 + 1, i * 13 + 5);      // halves: same hills as ever
+      var r2 = 0.5 * hash2(i * 11 + 3, i * 5 + 9);
+      var r3 = 0.5 * hash2(i * 17 + 7, i * 3 + 2);
       CRATERS.push({
         x: (r1 - 0.5) * 420,
         z: (r2 - 0.5) * 420,
@@ -99,13 +99,13 @@
     }
     for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
       var v = 0;
-      for (var p = 8, amp = 5; p <= N / 2; p *= 2, amp *= 0.52) v += (wrapNoise(x / N * p, y / N * p, p, p * 31) - 0.5) * amp;
+      for (var p = 8, amp = 5; p <= N / 2; p *= 2, amp *= 0.52) v += (wrapNoise(x / N * p, y / N * p, p, p * 31) - 0.5) * amp * 0.5;
       H[y * N + x] = v * N / 512;
     }
     // many small craters, few large ones
     for (i = 0; i < 420; i++) {
       var cx = hash2(i, 901) * N, cy = hash2(i, 1733) * N;
-      var r = Math.min(0.0055 * Math.pow(hash2(i, 2857) + 0.004, -0.62), 0.12) * N;
+      var r = Math.min(0.0055 * Math.pow(hash2(i, 2857) * 0.5 + 0.004, -0.62), 0.12) * N;
       var worn = 0.25 + hash2(i, 3541) * 0.75, R = Math.ceil(r * 1.7);
       for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
         var d = Math.hypot(dx, dy) / r;
@@ -147,16 +147,21 @@
           ? 'vec4 dA = texture2D(uDetail, vP.xy * 0.31 + vP.z * 0.17), dB = texture2D(uDetail, vP.zy * 0.83 + vP.x * 0.29);\n' +
             'diffuseColor.rgb *= 0.62 + 0.76 * dA.b;'
           : 'vec2 q = vP.xz;\n' +
-            'vec4 dA = texture2D(uDetail, q / 7.3);\n' +
             'vec4 dB = texture2D(uDetail, mat2(0.80, 0.60, -0.60, 0.80) * q / 41.0);\n' +
             'vec4 dC = texture2D(uDetail, mat2(0.28, -0.96, 0.96, 0.28) * q / 233.0);\n' +
-            'vec4 dD = texture2D(uDetail, q / 1.7);\n' +
+            // two turned copies of the fine relief, swapped patch by patch: one alone shows its tiles
+            'const mat2 T = mat2(0.62, -0.785, 0.785, 0.62);\n' +
+            'float patchy = smoothstep(0.42, 0.58, 0.5 * dB.b + 0.5 * texture2D(uDetail, q.yx / 67.0).b);\n' +
+            'vec4 dA = texture2D(uDetail, q / 7.3), dA2 = texture2D(uDetail, T * q / 11.9 + 0.37);\n' +
+            'vec4 dD = texture2D(uDetail, T * q / 1.7);\n' +
+            'vec2 slA = mix((dA.rg - 0.5), (dA2.rg - 0.5) * T, patchy) * (0.35 + 0.9 * dC.b);\n' +
+            'dA = mix(dA, dA2, patchy);\n' +
             'diffuseColor.rgb *= 0.40 + 0.26 * dD.b + 0.34 * dA.b + 0.30 * dB.b + 0.30 * dC.b;'))
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (rock
           ? 'normal = normalize(normal + vec3(dA.rg + dB.rg - 1.0, 0.0) * 0.9);'
-          : 'vec2 sl = (dA.rg - 0.5) * 1.1 + (dD.rg - 0.5) * 1.3;\n' +
-            'sl += (dB.rg - 0.5) * mat2(0.80, 0.60, -0.60, 0.80) * 1.5;\n' +
-            'sl += (dC.rg - 0.5) * mat2(0.28, -0.96, 0.96, 0.28) * 1.1;\n' +
+          : 'vec2 sl = slA * 1.1 + (dD.rg - 0.5) * T * 0.9;\n' +
+            'sl += (dB.rg - 0.5) * mat2(0.80, 0.60, -0.60, 0.80) * 0.95;\n' +
+            'sl += (dC.rg - 0.5) * mat2(0.28, -0.96, 0.96, 0.28) * 0.65;\n' +
             'normal = normalize(normal - (viewMatrix * vec4(sl.x, 0.0, sl.y, 0.0)).xyz);'));
     };
     mat.customProgramCacheKey = function () { return rock ? 'rock' : 'ground'; };
@@ -179,7 +184,7 @@
 
   function buildTerrain(moonScene) {
     detailTex = bakeDetail(isMobile ? 256 : 512);
-    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x4a4844, roughness: 1, metalness: 0 }));
+    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x393734, roughness: 1, metalness: 0 }));
 
     // vertices are packed toward the landing site, where the camera is low
     var segs = isMobile ? 160 : 288, half = TERRAIN_SIZE / 2;
@@ -225,7 +230,7 @@
   function stoneGeometry(seed, detail) {
     var src = new THREE.IcosahedronGeometry(1, detail).attributes.position;
     var map = {}, pts = [], idx = [], cuts = [], i, v = new THREE.Vector3();
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < 13; i++) {
       cuts.push(new THREE.Vector3(hash2(seed, i) - 0.5, hash2(seed, i + 40) - 0.5, hash2(seed, i + 80) - 0.5).normalize());
     }
     for (i = 0; i < src.count; i++) {
@@ -235,7 +240,7 @@
         map[key] = pts.length / 3;
         var r = 0.78 + 0.5 * vnoise(v.x * 1.7 + v.z * 0.9 + seed * 7 + 9, v.y * 1.7 - v.z * 1.3 + 9);
         cuts.forEach(function (c, n) {
-          var d = v.dot(c), lim = 0.60 + 0.22 * hash2(seed, n + 120);
+          var d = v.dot(c), lim = 0.50 + 0.24 * hash2(seed, n + 120);
           if (d * r > lim) r = lim / d;
         });
         r += 0.05 * (vnoise(v.x * 7 + v.z * 3 + 40, v.y * 7 - v.z * 4 + 40) - 0.5);
@@ -252,12 +257,12 @@
 
   var boulders = [];            // big enough to stop the rover: {x, z, r}
   function scatterStones(moonScene) {
-    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x5b5955, roughness: 1, metalness: 0 }), true);
+    var mat = regolith(new THREE.MeshStandardMaterial({ color: 0x393734, roughness: 1, metalness: 0 }), true);
     var total = isMobile ? 700 : 1700, lots = [[], [], [], []];
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (var i = 0; i < total; i++) {
-      var size = Math.min(0.045 * Math.pow(hash2(i, 77) + 0.0015, -0.62), 2.4);
-      var th = hash2(i, 311) * Math.PI * 2, r = 4 + 135 * Math.pow(hash2(i, 523), 0.8);
+      var size = Math.min(0.045 * Math.pow(hash2(i, 77) * 0.5 + 0.0015, -0.62), 2.4);
+      var th = hash2(i, 311) * Math.PI * 2, r = 4 + 135 * Math.pow(hash2(i, 523) * 0.6, 0.8);
       var x = Math.cos(th) * r, z = Math.sin(th) * r;
       if (Math.hypot(x + 15, z + 20) < 6 + size) continue;            // Starship pad
       if (size > 0.3 && r < 19) continue;                             // rover's own loop

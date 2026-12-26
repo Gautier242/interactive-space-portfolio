@@ -47,6 +47,8 @@ async function phoneLanding(browser) {
   // the real lander is about 52 m tall and 9 m wide
   const slim = await p.evaluate(() => { const s = new THREE.Box3().setFromObject(moonStarship.getObjectByName('hull')).getSize(new THREE.Vector3()); return s.y / s.x; });
   assert.ok(slim > 5.5 && slim < 6.1, 'lander has its real proportions: ' + slim.toFixed(2));
+  const sides = await p.evaluate(() => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => MoonMission.boulders.filter(s => s.x * a > 0 && s.z * b > 0).length));
+  assert.ok(Math.min(...sides) > 5, 'boulders lie all around, not on one side: ' + sides);
   assert.deepEqual([...new Set(p.errors)], [], 'no script error on the Moon');
   await p.close();
 }
