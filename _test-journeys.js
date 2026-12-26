@@ -53,6 +53,31 @@ async function phoneLanding(browser) {
   await p.close();
 }
 
+// With the projects open beside it, the whole lander (legs included) must stand
+// in the free part of the window with some air around it.
+async function desktopLanding(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.evaluate(() => zoomToBody('Moon'));
+  await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
+  await p.waitForTimeout(1500);
+  const seen = await p.evaluate(() => {
+    const left = document.getElementById('leftPanel');
+    const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0), b = new THREE.Box3().setFromObject(moonStarship);
+    const base = moonStarship.getWorldPosition(new THREE.Vector3()).y - hop, xs = [];
+    for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) for (const y of [base, b.max.y - hop])
+      xs.push(Math.round((new THREE.Vector3(x, y, z).project(moonCamera).x + 1) / 2 * left.clientWidth));
+    const bare = [];
+    moonViper.traverse(o => { if (o.isMesh && o.material.vertexColors && !o.geometry.attributes.color) bare.push(o.type + (o.isInstancedMesh ? ' instanced' : '')); });
+    return { from: Math.min(...xs), to: Math.max(...xs), free: left.clientWidth - coveredWidth(), bare };
+  });
+  assert.ok(seen.from >= 24 && seen.to <= seen.free - 24, 'whole lander stands clear of the edges: ' + JSON.stringify(seen));
+  assert.deepEqual(seen.bare, [], 'every dusted rover part has its colours');
+  assert.deepEqual([...new Set(p.errors)], [], 'no script error on the Moon');
+  await p.close();
+}
+
 // Touching the map during the sunrise leaves the Sun where it was; Reset must
 // then show it risen, not send the visitor back to the night.
 async function sunAfterReset(browser, opts, mobile) {
@@ -700,6 +725,7 @@ async function rockGame(browser, opts) {
   const checks = {
     'desktop visit': () => visit(browser, { viewport: { width: 1440, height: 900 } }, false),
     'phone visit': () => visit(browser, devices['iPhone 13'], true),
+    'desktop landing beside the projects': () => desktopLanding(browser),
     'phone landing clear of the buttons': () => phoneLanding(browser),
     'controls clear of the panel': () => nothingUnderThePanel(browser, 1440, 900),
     'controls clear of the panel, small window': () => nothingUnderThePanel(browser, 1100, 700),

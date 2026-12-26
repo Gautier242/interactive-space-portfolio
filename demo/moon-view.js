@@ -85,13 +85,16 @@
     // VIPER counts as its whole lap, not where it happens to be: framed on
     // the spot, it drove out of the shot or into the lens seconds later.
     const pts = [new THREE.Vector3(0, MoonMission.heightAt(0, 0), 0)], lap = [], tall = MoonMission.boulders.filter(b => b.r > 1);
-    const nose = [];
+    const ship = [];
     if (typeof moonStarship !== 'undefined' && moonStarship) {
       // It hops up and down: frame it standing, whatever the moment of arrival.
       const hop = moonStarship.position.y - (moonStarship.userData.baseY || 0);
       const foot = moonStarship.getWorldPosition(new THREE.Vector3());
-      nose.push(foot.clone().setY(new THREE.Box3().setFromObject(moonStarship).max.y - hop));
+      // its full width too, legs included, or it ends up against the edge
+      const box = new THREE.Box3().setFromObject(moonStarship);
       foot.y -= hop;
+      for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, box.max.z])
+        for (const y of [foot.y, box.max.y - hop]) ship.push(new THREE.Vector3(x, y, z));
       pts.push(foot);
     }
     for (let i = 0; i < 8; i++) {
@@ -118,7 +121,7 @@
 
     // Must be in frame: the surface hardware and Earth. LRO is a bonus —
     // requiring it too over-constrains a portrait frame.
-    const targets = pts.concat(nose, lap, [earth]);
+    const targets = pts.concat(ship, lap, [earth]);
     const probe = moonCamera.clone();
 
     const RIGHT = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toEarth).normalize();
