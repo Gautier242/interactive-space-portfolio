@@ -991,6 +991,38 @@ async function rockGame(browser, opts) {
   await p.context().close();
 }
 
+// Read at the very moment each picture is drawn: at the fastest speed the Earth
+// stays put in the view it carries along, and no bracket or planet blinks.
+async function steadyPicture(browser) {
+  const p = await open(browser, { viewport: { width: 1440, height: 900 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  await p.mouse.move(300, 450); await p.mouse.wheel(0, 120);
+  await p.waitForTimeout(1800);
+  const s = await p.evaluate(() => new Promise(done => {
+    animationSpeed = 3;                             // the x6 button
+    const draw = renderer.render, seen = [], light = new Set();
+    renderer.render = function (sc, cam) {
+      if (cam === camera) {
+        camera.updateMatrixWorld();                 // the renderer has not done it yet
+        const v = bodies.Earth.mesh.position.clone().project(camera);
+        seen.push([v.x * innerWidth / 2, v.y * innerHeight / 2]);
+        bodies.Mars.mesh.children.filter(c => c.isLineSegments).forEach(c => light.add(c.material.opacity.toFixed(3)));
+      }
+      const r = draw.apply(this, arguments);
+      if (seen.length === 90) {
+        renderer.render = draw;
+        done({ light: [...light], jump: Math.max(...seen.slice(1).map((q, i) => Math.hypot(q[0] - seen[i][0], q[1] - seen[i][1]))) });
+      }
+      return r;
+    };
+  }));
+  assert.ok(s.jump < 0.5, 'the Earth does not jump at x6: ' + s.jump + ' px');
+  assert.strictEqual(s.light.length, 1, 'the brackets do not blink: ' + s.light);
+  assert.deepStrictEqual([...new Set(p.errors)], []);
+  await p.context().close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
   const checks = {
@@ -1008,6 +1040,7 @@ async function rockGame(browser, opts) {
     'cupola steps aside': () => cupolaAside(browser),
     'sun up after an early gesture': () => sunAfterReset(browser, { viewport: { width: 1280, height: 800 } }, false),
     'sun up after an early gesture, phone': () => sunAfterReset(browser, devices['iPhone 13'], true),
+    'steady picture': () => steadyPicture(browser),
     'matte Sun': () => matteSun(browser),
     'drag and zoom pace': () => dragAndZoomPace(browser),
     'keyboard': () => keyboard(browser),

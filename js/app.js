@@ -1622,10 +1622,12 @@ let lastFrameT = 0;
 // Desktop hover only; a touch screen has no cursor to leave anything lit.
 let refreshHover = () => {};
 
-function animate() {
+function animate(stamp) {
   requestAnimationFrame(animate);
   refreshHover();
-  const tNow = performance.now() * 0.001;
+  // the browser's frame time: the clock read here wanders by a few milliseconds,
+  // which shows as jerks at x6 (the first call gets an event, not a time)
+  const tNow = (typeof stamp === 'number' ? stamp : performance.now()) * 0.001;
   const rawDt = tNow - lastFrameT;
   const dtFrame = (lastFrameT && rawDt > 0.001) ? Math.min(0.05, rawDt) : 0.016;
   lastFrameT = tNow;
@@ -1797,6 +1799,7 @@ if (!viperManualControl && !roverPOVMode) {
     }
     MoonMission.aimShadows(roverPOVMode ? moonViper : null);
     moonRenderer.render(moonScene, moonCamera);
+    window.__framing?.step(tNow);
     return;
   } else {
     // Laptop (else) does nothing here, allowing your manual HTML to stay as it is.
@@ -1808,7 +1811,6 @@ if (!viperManualControl && !roverPOVMode) {
     // Animate Sun Reticle
     if (sun.userData.reticle) {
       sun.userData.reticle.lookAt(camera.position);
-      sun.userData.reticle.material.opacity = 0.7 + Math.sin(Date.now() * 0.0015) * 0.3;
     }
 
     Object.entries(bodies).forEach(([name, b]) => {
@@ -1884,7 +1886,6 @@ if (!viperManualControl && !roverPOVMode) {
       // Animate Planet Reticles
       if (b.mesh.userData.reticle) {
         b.mesh.userData.reticle.lookAt(camera.position);
-        b.mesh.userData.reticle.material.opacity = 0.7 + Math.sin(Date.now() * 0.0015) * 0.3;
       }
 
       if (!b.onSurface && !b.isLagrange) {
@@ -1911,6 +1912,9 @@ if (!viperManualControl && !roverPOVMode) {
     });
   }
   
+  // carried along by the Earth after it has moved and before the picture is
+  // taken: one frame late, every uneven frame made the Earth jump
+  window.__framing?.step(tNow);
   if (cameraFollowTarget && bodies[cameraFollowTarget]) {
     const target = bodies[cameraFollowTarget].mesh.position;
     const offset = new THREE.Vector3().subVectors(camera.position, target);

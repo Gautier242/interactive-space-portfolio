@@ -88,11 +88,11 @@
   const root = document.documentElement;
   const globe = bodies.Earth.mesh.userData.spinTarget;
   const turn = new THREE.Quaternion();
-  let last = performance.now(), lastAngle = bodies.Earth.angle;
-  (function frame(now) {
-    requestAnimationFrame(frame);
-    const real = Math.max(0, (now || performance.now()) - last) / 1000, dt = Math.min(0.05, real);
-    last = now || performance.now();
+  let last = performance.now() / 1000, lastAngle = bodies.Earth.angle;
+  // called by app.js once the bodies have moved, just before it draws
+  function step(now) {
+    const real = Math.max(0, now - last), dt = Math.min(0.05, real);
+    last = now;
     const moved = bodies.Earth.angle - lastAngle;
     lastAngle = bodies.Earth.angle;
     // Seen from the Earth the Sun is a small blinding disc, not the globe the
@@ -127,11 +127,12 @@
       camera.quaternion.premultiply(turn);
     }
     cupola(real);
-  })();
+  }
 
   // Lets the publication flights (camera.js) take the camera without this
   // loop fighting them, and give it back afterwards.
   window.__framing = {
+    step,
     get opening() { return directing && !window.__tourDriving; },   // reticles.js: no brackets on the opening shot
     get seated() { return seated; },   // mobile.js: resizing the map must not push the visitor out
     suspend() { window.__tourDriving = true; },

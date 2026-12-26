@@ -64,8 +64,8 @@
   // While "How to explore" is open, the brackets it describes pulse on the
   // three planets-and-star only: the spacecraft brackets crowd round Earth,
   // and pulsing those too turned the map into a Christmas tree. app.js
-  // rewrites every reticle's OPACITY each frame, before this loop runs, so
-  // the pulse uses scale and colour, which nothing else touches.
+  // turns every reticle towards the camera each frame, so the pulse uses
+  // scale and colour, which nothing else touches.
   const legend = document.getElementById('legendText');
   const PULSE = new Set(['Sun', 'Earth', 'Mars']);
   const GOLD = new THREE.Color(0xffd27f).convertSRGBToLinear();
@@ -135,7 +135,7 @@
 
     const opening = !pulsing && window.__framing && window.__framing.opening;
     for (const it of items) {
-      // app.js drives them bright yellow; the map wants them discreet
+      // steady and discreet: the map must not blink
       if (!pulsing) { it.ret.material.opacity = 0.32; it.ret.material.color.copy(GOLD); }
       it.mesh.getWorldPosition(v);
       const d = camera.position.distanceTo(v);
