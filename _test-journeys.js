@@ -754,6 +754,42 @@ async function justified(browser, opts) {
   await p.context().close();
 }
 
+// The list of projects takes the whole window too, with the same button as a
+// project; the choice holds from one to the other, and folding ends it.
+async function wideList(browser, width) {
+  const p = await open(browser, { viewport: { width, height: 800 } });
+  await p.click('.wel-go');
+  await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  const share = async () => { await p.waitForTimeout(600); return p.evaluate(() => { const r = document.querySelector('.right'); return getComputedStyle(r).visibility === 'hidden' ? 0 : r.offsetWidth / innerWidth; }); };
+  const inside = () => p.evaluate(() => {
+    const t = document.querySelector('.section-title'), r = t.getBoundingClientRect(), all = [...t.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+    return t.scrollWidth <= t.clientWidth && all.every(b => b.left >= r.left && b.right <= r.right) && all.every((a, i) => all.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+  });
+  const before = await share(), cover = await p.evaluate(() => coveredWidth());
+  assert.ok(await inside(), 'the title row holds its buttons');
+  assert.strictEqual(await p.textContent('.list-wide'), 'Expand');
+  await p.click('.list-wide');
+  assert.ok(await share() > 0.9, 'the list takes the whole window');
+  assert.ok(await inside(), 'the title row holds its buttons, wide');
+  assert.strictEqual(await p.textContent('.list-wide'), 'Show solar system');
+  assert.strictEqual(await p.evaluate(() => coveredWidth()), cover, 'the map stays put behind');
+  await p.click('.pub-card[data-id="swot"] .pub-title');
+  await detailOpen(p);
+  assert.ok(await share() > 0.9, 'a project opened from it is as wide');
+  await p.click('.detail-back');
+  assert.ok(await share() > 0.9, 'and leads back to the wide list');
+  await p.click('.list-wide');
+  assert.ok(Math.abs(await share() - before) < 0.01, 'the button gives the map back');
+  await p.click('.list-wide');
+  await p.click('.panel-fold');
+  assert.strictEqual(await share(), 0, 'the arrow still folds the wide list');
+  assert.ok(await p.locator('.controls').isVisible(), 'and shows the map with its buttons');
+  await p.click('.panel-open');
+  assert.ok(Math.abs(await share() - before) < 0.01, 'which comes back beside the map');
+  assert.deepStrictEqual(p.errors, []);
+  await p.context().close();
+}
+
 // The projects panel folds away with its arrow, and comes back with the button,
 // the bar, or by opening a project; a project has its own arrow to the list.
 async function foldPanel(browser) {
@@ -1182,6 +1218,8 @@ async function steadyPicture(browser) {
     'view switch, phone': () => viewSwitch(browser, devices['iPhone 13'], true),
     'view switch, narrow phone': () => viewSwitch(browser, devices['iPhone SE'], true),
     'fold the panel': () => foldPanel(browser),
+    'wide list': () => wideList(browser, 1440),
+    'wide list, small window': () => wideList(browser, 900),
     'justified': () => justified(browser, { viewport: { width: 1440, height: 900 } }),
     'justified, phone': () => justified(browser, devices['iPhone 13']),
     'day and night': () => dayAndNight(browser, { viewport: { width: 1440, height: 900 } }),

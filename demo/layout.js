@@ -70,7 +70,7 @@
   panel.before(opener);
   const folded = () => root.classList.contains('panel-folded');
   const fold = on => root.classList.toggle('panel-folded', on);   // showDetail() unfolds too
-  folder.addEventListener('click', () => { fold(true); opener.focus(); });
+  folder.addEventListener('click', () => { setWide(false); fold(true); opener.focus(); });
   opener.addEventListener('click', () => { fold(false); folder.focus(); });
 
   let from = null;                    // pointer x and share where the drag began
@@ -147,17 +147,23 @@
     setPlace(spot[0] + step[0] / room[0], spot[1] + step[1] / room[1], true);
   });
 
-  const wide = document.createElement('button');
-  wide.type = 'button';
-  wide.className = 'detail-wide';
-  const syncWide = () => {
-    const on = root.classList.contains('read-wide');
-    wide.textContent = on ? 'Show solar system' : 'Expand';
-    wide.title = on ? 'Back to the project beside the solar system' : 'Read this project over the whole window';
-  };
-  syncWide();
-  wide.addEventListener('click', () => { root.classList.toggle('read-wide'); syncWide(); });
-  document.querySelector('.detail-header .text-size-controls').before(wide);
+  // ---- the list and a project share one choice: beside the map, or over it ---
+  const wides = [['.section-title', 'list-wide'], ['.detail-header', 'detail-wide']].map(([row, cls]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wide-btn ' + cls;
+    b.addEventListener('click', () => setWide(!root.classList.contains('read-wide')));
+    document.querySelector(row + ' .text-size-controls').before(b);
+    return b;
+  });
+  function setWide(on) {
+    root.classList.toggle('read-wide', on);
+    for (const b of wides) {
+      b.textContent = on ? 'Show solar system' : 'Expand';
+      b.title = on ? 'Back to the solar system beside the text' : 'Read over the whole window';
+    }
+  }
+  setWide(false);
 
   // ---- full screen keeps the portfolio in view ------------------------------
   // With the reading panel gone, hovering a body that holds a project shows

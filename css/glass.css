@@ -18,9 +18,9 @@ html:not(.mobile-device) {
   --glass: rgba(10, 18, 36, .6);
   --line: rgba(255, 255, 255, .16);
 }
-/* reading a project over the whole window */
-html.read-wide:not(.mobile-device):has(#detailView.active) { --panel-w: calc(100vw - 2 * var(--gap)); }
-html.read-wide:has(#detailView.active) :is(.panel-grip, .left > :not(canvas)) { visibility: hidden; }
+/* the list or a project over the whole window */
+html.read-wide:not(.mobile-device) { --panel-w: calc(100vw - 2 * var(--gap)); }
+html.read-wide :is(.panel-grip, .left > :not(canvas)) { visibility: hidden; }
 /* the panel folded away: only its bar and a button stay on the edge */
 html.panel-folded:not(.mobile-device) { --panel-w: 0px; }
 html.panel-folded .right { visibility: hidden; }
@@ -88,7 +88,9 @@ html:not(.mobile-device) .text-size-controls button {
   width: 32px; height: 32px; border-radius: 50%; color: #fff;
   border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .06);
 }
-html:not(.mobile-device) .pubs-scroll { padding: 8px 14px 24px; container-type: inline-size; }
+/* wide, the list keeps the measure of a project (1120px) */
+html:not(.mobile-device) .pub-filter { padding-inline: max(22px, calc((100% - 1120px) / 2 + 8px)); }
+html:not(.mobile-device) .pubs-scroll { padding: 8px max(14px, calc((100% - 1120px) / 2)) 24px; container-type: inline-size; }
 html:not(.mobile-device) .institution-group { margin-bottom: 14px; }
 html:not(.mobile-device) .institution-title {
   padding: 14px 10px 6px; margin: 0; border: 0; background: none; box-shadow: none;
@@ -129,13 +131,14 @@ html:not(.mobile-device) .panel-fold:hover { background: rgba(255, 255, 255, .2)
 }
 html.panel-folded .panel-open { display: flex; }
 .panel-open:hover { background: rgba(40, 60, 100, .8); }
-html:not(.mobile-device) .detail-wide {
-  height: 36px; padding: 0 16px; margin-left: auto; border-radius: 999px; cursor: pointer;
+html:not(.mobile-device) .wide-btn {
+  flex: none; height: 36px; padding: 0 16px; margin-left: auto; border-radius: 999px; cursor: pointer;
   font: 600 14px/1 Inter, system-ui, sans-serif; color: #fff;
   border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .1);
 }
-html:not(.mobile-device) .detail-wide:hover { background: rgba(255, 255, 255, .2); }
-html:not(.mobile-device) .detail-header .text-size-controls { margin-left: 0 !important; }
+html:not(.mobile-device) .wide-btn:hover { background: rgba(255, 255, 255, .2); }
+html:not(.mobile-device) .wide-btn + .text-size-controls { margin-left: 0 !important; }
+html:not(.mobile-device) .list-wide { margin-right: 12px; }
 html:not(.mobile-device) .detail-content { max-width: 1120px; margin-inline: auto; }
 @container (max-width: 600px) {
   html:not(.mobile-device) .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }

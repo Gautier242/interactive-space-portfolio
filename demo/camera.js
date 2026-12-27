@@ -122,7 +122,7 @@
     const el = document.activeElement;
     return !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive)
       && !inText && !document.querySelector('.wel-backdrop')
-      && !(document.documentElement.classList.contains('read-wide') && document.querySelector('.detail-view.active'))
+      && !document.documentElement.classList.contains('read-wide')
       && !(el && el.closest('input, select, textarea, .right, .panel-grip, .bar-grip'));
   };
   function slide(now) {

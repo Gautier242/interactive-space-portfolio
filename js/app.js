@@ -769,8 +769,8 @@ let sceneShift = 0;
 let lastCover = 0;
 function coveredWidth() {
   if (isMobileDevice || document.fullscreenElement === leftPanel) return 0;
-  // a project read over the whole window leaves no map to centre in: stay put
-  if (document.querySelector('.read-wide #detailView.active')) return lastCover;
+  // text read over the whole window leaves no map to centre in: stay put
+  if (document.documentElement.classList.contains('read-wide')) return lastCover;
   return lastCover = Math.max(0, leftPanel.clientWidth - readingPanel.offsetLeft);
 }
 
