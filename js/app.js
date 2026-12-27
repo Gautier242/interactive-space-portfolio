@@ -206,7 +206,7 @@ const PUBS = [
     extendedDesc: "This project addressed a key space weather challenge: improving the predictions of solar EUV flux in wavelength bands that aren’t directly measured at all times. By adapting the datasets and testing new architectures, we trained new neural networks, such as KANs (Kolmogorov-Arnold Networks), on historical data where both imaging and spectral readings were available, learning the complex mapping from 2D solar images to full spectral irradiance curves. The model ingests multi-band ultraviolet images from SDO/AIA (Atmospheric Imaging Assembly) instruments and outputs an estimated spectrum (e.g. data the EUV sensors like SDO/EVE would provide). By capturing correlations between the sun’s visible coronal structures and its emitted spectrum, our approach can fill in missing data during instrument outages or when only imagers are active. MEGS-AI (Machine-learning EUV Global Spectrum from AIA) employs deep learning architectures to achieve high accuracy, and it continues to improve as more labeled data (image-spectrum pairs) are accumulated. Using previous project SuNeRF to provide estimations of images of the Sun seen from the surface of Mars, MEGS-AI can then provide predictions of the full irradiance spectrum that can be validated against measurements performed by MAVEN (Mars Atmosphere and Volatile EvolutioN) probe. This work can  offer a real-time proxy for solar irradiance, which is a key input for models of Earth’s ionosphere, satellite drag calculations, and radiation dose forecasting for astronauts. In essence, this project aims at  demonstrating how AI can act as a virtual sensor in space science, augmenting physical instruments and ensuring robustness in crucial space weather data streams.",
     authors: "<strong>G. Bardi</strong>, B. Isola, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
-    links: [{t: "Accepted for oral presentation - link to abstract", u: "https://fdl.ai/"}],
+    links: [{t: "Accepted for oral presentation - link to abstract", u: "https://agu.confex.com/agu/agu24/meetingapp.cgi/Paper/1581889"}],
     img: "images/megsai-1000.webp"
   },
   { 
@@ -221,7 +221,7 @@ const PUBS = [
     extendedDesc: "In this interdisciplinary heliophysics project (part of NASA’s FDL AI accelerator), we built on top of the existing first 3D model of the sun (SuNeRF) leveraging NeRF technique typically  used for photorealistic scene reconstruction. This model  combines images from multiple spacecrafts (e.g. SDO/AIA and STEREO) to feed a neural network that learns a volumetric representation of the solar corona. The resulting “SuNeRF” model is a four-dimensional dataset (3D space + time) that shows values of emission and absorption in the sun . Technically, the neural network encodes the physics of light transport through glowing plasma, allowing it to infer hidden structures between observed viewpoints. The reconstructed output can be rendered from any angle, providing scientists estimations of visualizations not observed at a given time or never observed before. We contributed to improve this model by adding more physics into the model to predict not only emission and absorption but temperature and density as more useful insights for scientists. This original application of NeRF to solar physics opens the door for AI-driven models in space science ultimately improving our knowledge of the sun and coronal mass ejections that can affect satellites and power grids.",
     authors: "B. Isola, <strong>G. Bardi</strong>, R. Jarolim, et al.", 
     venue: "AGU 2024 · FDL 2024",
-    links: [{t: "Accepted for interactive presentation - link to abstract", u: "https://fdl.ai/"}],
+    links: [{t: "Accepted for interactive presentation - link to abstract", u: "https://agu.confex.com/agu/agu24/meetingapp.cgi/Paper/1558669"}],
     img: "images/SUNERF-1000.webp"
   }
 ];
@@ -1443,13 +1443,15 @@ bodyData.forEach(d => {
 
   } else if (d.isSpacecraft) {
     mesh = Spacecraft.buildStarshipHLS();
-    mesh.scale.set(0.16, 0.16, 0.16);
+    mesh.scale.setScalar(0.065);   // a detail on the Moon seen from space, not a landmark
 
   } else if (d.isRover) {
     mesh = Spacecraft.buildViper();
+    mesh.scale.multiplyScalar(0.4);
 
   } else if (d.isSatellite) {
     mesh = Spacecraft.buildLRO();
+    mesh.scale.multiplyScalar(0.6);
 
   } else {
     mesh = PlanetsReal.createPlanet(d);
@@ -1457,9 +1459,9 @@ bodyData.forEach(d => {
   
   mesh.userData.name = d.name;
   if (['Earth', 'Moon', 'Mars', 'HWO', 'VIPER'].includes(d.name)) {
-    // VIPER's builder group is scaled 0.36, so compensate to get a small
+    // VIPER's builder group is scaled 0.144, so compensate to get a small
     // world-size reticle that marks the rover as clickable on the Moon
-    const rSz = d.name === 'HWO' ? 5 : d.name === 'VIPER' ? 3.2 : Math.max(d.size * 1.6, 3.5);
+    const rSz = d.name === 'HWO' ? 5 : d.name === 'VIPER' ? 5 : Math.max(d.size * 1.6, 3.5);
     const ret = createCornerReticle(rSz);
     mesh.add(ret);
     mesh.userData.reticle = ret;
@@ -1766,7 +1768,7 @@ if (!viperManualControl && !roverPOVMode) {
               // fixed 2.2-radian offset keeps Starship well clear of
               // VIPER on the surface circle so the two never overlap
               const surfaceAngle = name === 'VIPER' ? b.angle * 0.15 : b.angle * 0.2 + 2.2;
-              const heightOffset = name === 'VIPER' ? 0.13 : 0.05;
+              const heightOffset = name === 'VIPER' ? 0.05 : 0.02;
               
               const orbitPhase = parentBody.angle || 0;
               const localAngle = surfaceAngle + orbitPhase;

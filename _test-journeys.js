@@ -87,8 +87,17 @@ async function moonSubjects(browser, opts) {
   const p = await open(browser, opts);
   await p.click('.wel-go');
   await p.waitForSelector('.wel-backdrop', { state: 'detached' });
+  // seen from space the craft stay details on the Moon (size over its diameter, hidden parts included)
+  const share = await p.evaluate(() => Object.fromEntries(['Starship', 'VIPER', 'LRO'].map(n => {
+    const m = bodies[n].mesh.clone(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+    m.children.filter(c => c.isLineSegments).forEach(c => m.remove(c));
+    const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+    return [n, Math.max(s.x, s.y, s.z) / (2 * bodies.Moon.size)];
+  })));
+  assert.ok(share.Starship < 0.35 && share.VIPER < 0.12 && share.LRO < 0.5, 'small craft around the Moon: ' + JSON.stringify(share));
   for (const id of ['isu', 'esa', 'isu']) {
-    await p.evaluate(id => showDetail(PUBS.find(x => x.id === id)), id);
+    await p.evaluate(() => hideDetail());
+    await p.click(`.pub-card[data-id="${id}"] .pub-title`);
     await p.waitForFunction(() => moonSurfaceActive, null, { timeout: 15000 });
     await p.waitForTimeout(1200);
     const s = await p.evaluate(() => {
@@ -798,7 +807,7 @@ async function viewSwitch(browser, opts, mobile) {
   };
   await says('Cupola', false);
   await system(300);
-  if (opts.viewport && opts.viewport.width >= 1300) assert.strictEqual(await p.evaluate(() => new Set(['.t3-replay', '.obj-toggle', '.map-full', '.view-switch'].map(q => document.querySelector(q).getBoundingClientRect().top)).size), 1, 'the four buttons are side by side');
+  if (opts.viewport && opts.viewport.width >= 1100) assert.strictEqual(await p.evaluate(() => new Set(['.t3-replay', '.obj-toggle', '.map-full', '.view-switch'].map(q => document.querySelector(q).getBoundingClientRect().top)).size), 1, 'the four buttons are side by side');
   await press();
   await says('Solar system', true);
   await press();
@@ -1168,6 +1177,7 @@ async function steadyPicture(browser) {
     'projects first': () => projectsFirst(browser),
     'view switch': () => viewSwitch(browser, { viewport: { width: 1440, height: 900 } }),
     'view switch, small window': () => viewSwitch(browser, { viewport: { width: 1000, height: 700 } }),
+    'view switch, laptop': () => viewSwitch(browser, { viewport: { width: 1100, height: 720 } }),
     'view switch, phone': () => viewSwitch(browser, devices['iPhone 13'], true),
     'view switch, narrow phone': () => viewSwitch(browser, devices['iPhone SE'], true),
     'fold the panel': () => foldPanel(browser),
