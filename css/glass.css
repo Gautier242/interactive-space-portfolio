@@ -150,9 +150,9 @@ html:not(.mobile-device) :is(.t3-replay, .map-btn, .obj-toggle) {
 html:not(.mobile-device) .t3-replay { top: calc(var(--head) + 4px); left: 32px; }
 html:not(.mobile-device) .obj-toggle { top: calc(var(--head) + 4px); left: 190px; right: auto; }
 html:not(.mobile-device) .map-layout { top: calc(var(--head) + 4px); left: 330px; right: auto; flex-direction: row; }
-/* all in one row where the window has room, else the last two under the others */
-@media (min-width: 1100px) { html:not(.mobile-device) { --map-min: 610px; --row: 0px; } }
-@media (max-width: 1099.98px) { html:not(.mobile-device) .map-layout { left: 32px; translate: 0 var(--row); } }
+/* all in one row where the window also leaves a project its two columns (panel of 640px), else the last two under the others */
+@media (min-width: 1240px) { html:not(.mobile-device) { --map-min: 572px; --row: 0px; } }
+@media (max-width: 1239.98px) { html:not(.mobile-device) .map-layout { left: 32px; translate: 0 var(--row); } }
 html:not(.mobile-device) .obj-corner { left: 32px; font-size: 11px; color: #dce7f8; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 html:not(.mobile-device) .controls {
   /* --bar-x and --bar-y (0 to 1, layout.js) place the bar inside the free map */

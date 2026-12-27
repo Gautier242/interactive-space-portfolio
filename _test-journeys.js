@@ -807,7 +807,7 @@ async function viewSwitch(browser, opts, mobile) {
   };
   await says('Cupola', false);
   await system(300);
-  if (opts.viewport && opts.viewport.width >= 1100) assert.strictEqual(await p.evaluate(() => new Set(['.t3-replay', '.obj-toggle', '.map-full', '.view-switch'].map(q => document.querySelector(q).getBoundingClientRect().top)).size), 1, 'the four buttons are side by side');
+  if (opts.viewport && opts.viewport.width >= 1240) assert.strictEqual(await p.evaluate(() => new Set(['.t3-replay', '.obj-toggle', '.map-full', '.view-switch'].map(q => document.querySelector(q).getBoundingClientRect().top)).size), 1, 'the four buttons are side by side');
   await press();
   await says('Solar system', true);
   await press();
@@ -816,6 +816,7 @@ async function viewSwitch(browser, opts, mobile) {
   await p.evaluate(() => openProjectById('swot'));
   await detailOpen(p);
   await p.waitForTimeout(1500);
+  if (opts.viewport && opts.viewport.width >= 1240) assert.strictEqual(await p.evaluate(() => getComputedStyle(document.querySelector('.detail-grid')).gridTemplateColumns.split(' ').length), 2, 'the figure stays beside the text');
   await p.evaluate(() => hideDetail());
   await system(300);
   await says('Cupola', false);
@@ -1177,7 +1178,7 @@ async function steadyPicture(browser) {
     'projects first': () => projectsFirst(browser),
     'view switch': () => viewSwitch(browser, { viewport: { width: 1440, height: 900 } }),
     'view switch, small window': () => viewSwitch(browser, { viewport: { width: 1000, height: 700 } }),
-    'view switch, laptop': () => viewSwitch(browser, { viewport: { width: 1100, height: 720 } }),
+    'view switch, laptop': () => viewSwitch(browser, { viewport: { width: 1240, height: 720 } }),
     'view switch, phone': () => viewSwitch(browser, devices['iPhone 13'], true),
     'view switch, narrow phone': () => viewSwitch(browser, devices['iPhone SE'], true),
     'fold the panel': () => foldPanel(browser),

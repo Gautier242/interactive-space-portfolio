@@ -142,7 +142,7 @@
     const inside = seated && !(typeof moonSurfaceActive !== 'undefined' && moonSurfaceActive);
     if (labelled === inside) return;
     labelled = inside;
-    button.textContent = (inside ? 'Solar system' : 'Cupola') + (phone ? '' : ' view');
+    button.textContent = inside ? 'Solar system' : phone ? 'Cupola' : 'Cupola view';
   }
   label();
   button.addEventListener('click', () => {
